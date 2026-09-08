@@ -6,16 +6,17 @@
 #include <arpa/inet.h>
 
 // only necessary for default tests, we might get it eventually I suppose
-const char DEFAULT_DS_PORT[4] = "8080";
+const char DEFAULT_DS_PORT[10] = "8080";
 const char DEFAULT_DS_ADDRESS[INET_ADDRSTRLEN] = "0.0.0.0";
 const char DEFAULT_USER_ADDRESS[INET_ADDRSTRLEN] = "127.0.0.1";
 
-/// usage function throws an error if the arguments aren't properly defined
-static void usage(const char *argv0)
-{
-    fprintf(stderr, "Usage: %s -m peerport [-n DSIP][-p DSport]\n", argv0);
-    exit(EXIT_FAILURE);
-}
+// usage function throws an error if the arguments aren't properly defined
+
+ static void usage(const char *argv0)
+ {
+     fprintf(stderr, "Usage: %s [-m peerport][-n DSIP][-p DSport][-d debug]\n peerport: the user client port\n DSIP: the Directory Server ip address\n DSport: the Directory Server port\n Debug: flag for debugging info\n", argv0);
+     exit(EXIT_FAILURE);
+ }
 
 int main(int argc, char **argv)
 {
@@ -25,13 +26,14 @@ int main(int argc, char **argv)
     //params of optional param definition
     int DSIPdef = 0;
     int DSsockdef = 0;
-
+    int USsockdef = 0;
+    int debug = 0;
     // user IP, emptied out
     struct sockaddr_in urip = {};
     int opt;
 
     // parses parameters for application use
-    while ((opt = getopt(argc, argv, "m:n:p:")) != -1)
+    while ((opt = getopt(argc, argv, "m:n:p:d")) != -1)
     {
         switch (opt)
         {
@@ -44,43 +46,50 @@ int main(int argc, char **argv)
             
         // parses DS server port
         case 'p':
-            dsip.sin_port = htonl(atoi(optarg));
+            dsip.sin_port = htons(atoi(optarg));
             DSsockdef = 1;
             break;
             
         // parses the ip port of your server
         case 'm':
-            urip.sin_port = htonl(atoi(optarg));
+            urip.sin_port = htons(atoi(optarg));
+            USsockdef = 1;
+            break;
+        case 'd':
+            debug = 1;
             break;
         default:
             usage(argv[0]);
+            break;
         }
     }
 
-    if (argc - optind < 1)
-    {
-        fprintf(stderr, "%s: too few arguments\n", argv[0]);
-        usage(argv[0]);
+    if (DSsockdef == 0) {
+        dsip.sin_port = htons(atoi(DEFAULT_DS_PORT));
     }
-    
+
     if (DSIPdef == 0) {
         inet_pton(AF_INET, DEFAULT_DS_ADDRESS, &(dsip.sin_addr));
     }
     
-    if (DSIPdef == 0) {
-            dsip.sin_port = htonl(atoi(DEFAULT_DS_PORT));
+    if (USsockdef == 0) {
+        fprintf(stderr, "%s: too few arguments\n please define a peerport at the very least\n\n", argv[0]);
+        usage(argv[0]);
     }
     
     char debug_dsip_addr[INET_ADDRSTRLEN];
     char debug_dsip_sock[8];
-    char debug_urip_addr[INET_ADDRSTRLEN];
+    char debug_urip_sock[8];
 
     inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
-    inet_ntop(AF_INET, &(urip.sin_addr), debug_urip_addr, INET_ADDRSTRLEN);
     sprintf(debug_dsip_sock ,"%d",dsip.sin_port);
+    sprintf(debug_dsip_sock ,"%d",urip.sin_port);
 
-    printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
-    printf("DEBUG, DS server socket: %s\n", debug_dsip_sock);
-    printf("DEBUG, User server server ip: %s\n", debug_dsip_addr);
+    if (debug == 1) {
+        printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
+        printf("DEBUG, DS server socket: %s\n", debug_dsip_sock);
+        printf("DEBUG, User server socket: %s\n", debug_urip_sock);
+    }
+
     return 0;
 }
