@@ -90,6 +90,6 @@ int main(int argc, char **argv)
         printf("DEBUG, DS server socket: %s\n", debug_dsip_sock);
         printf("DEBUG, User server socket: %s\n", debug_urip_sock);
     }
-
+    run(dsip, urip, debug);
     return 0;
 }
