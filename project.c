@@ -4,7 +4,7 @@
 #include <unistd.h>
 #include <sys/socket.h>
 #include <arpa/inet.h>
-
+#include "app/app.h"
 // only necessary for default tests, we might get it eventually I suppose
 const char DEFAULT_DS_PORT[10] = "8080";
 const char DEFAULT_DS_ADDRESS[INET_ADDRSTRLEN] = "0.0.0.0";
@@ -90,6 +90,6 @@ int main(int argc, char **argv)
         printf("DEBUG, DS server socket: %s\n", debug_dsip_sock);
         printf("DEBUG, User server socket: %s\n", debug_urip_sock);
     }
-    run(dsip, urip, debug);
+    run_app(dsip, urip, debug);
     return 0;
 }

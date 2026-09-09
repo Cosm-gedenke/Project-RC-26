@@ -2,5 +2,5 @@
 
 #include <sys/socket.h>
 #include <arpa/inet.h>
-int run(sockaddr_in dsip, sockaddr_in urip, int debug);
+int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug);
 #endif

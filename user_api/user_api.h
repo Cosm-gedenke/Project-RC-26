@@ -1,26 +1,26 @@
 
 #ifndef USER_API_H
 #define USER_API_H
-
+#include <arpa/inet.h>
 //FIXME to implement
-int login(char* password);
+int login(struct sockaddr_in dsip, char* token, int debug);
 //FIXME to implement
-int publish();
+int publish(struct sockaddr_in dsip, char* token, int debug);
 //FIXME to implement
-int remove();
+int remove_file(struct sockaddr_in dsip, char* token, int debug);
 //FIXME to implement
-int list();
+int list(struct sockaddr_in dsip, char* token, int debug);
 //FIXME to implement
-int versions();
+int versions(struct sockaddr_in dsip,int debug);
 //FIXME to implement
-int where();
+int where(struct sockaddr_in dsip, char* token, int debug);
 //FIXME to implement
-int get();
+int get(struct sockaddr_in dsip, char* token, int debug);
 //FIXME to implement
-int unregister();
+int unregister(struct sockaddr_in dsip, int debug);
 //FIXME to implement
-int logout();
+int logout(struct sockaddr_in dsip, int debug);
 //FIXME to implement
-int exit();
+int exit_app(int debug);
 #endif
 
