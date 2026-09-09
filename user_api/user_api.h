@@ -3,7 +3,7 @@
 #define USER_API_H
 #include <arpa/inet.h>
 //FIXME to implement
-int login(struct sockaddr_in dsip, char* token, int debug);
+int login(struct sockaddr_in dsip, char* token, int debug, int udp_sock);
 //FIXME to implement
 int publish(struct sockaddr_in dsip, char* token, int debug);
 //FIXME to implement
