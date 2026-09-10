@@ -68,7 +68,10 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                     printf("unregistering...");
                 }
 
-                unregister(dsip, debug);
+                if (!unregister(dsip, udp_sock, uuid, password, debug)) {
+                    user_logged_in = 0;
+                    // FIXME possivelmente por password e user a zeros
+                }
                 break;
             }
 
@@ -77,10 +80,13 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                     printf("logging out...");
                 }
                 if (user_logged_in) {
-                    if (!logout(dsip, uuid, password, debug)) {
+                    if (!logout(dsip, udp_sock, uuid, password, debug)) {
                         user_logged_in = 0;
+                        // FIXME possivelmente por password e user a zeros
                     }
                 } else {
+                    // nao sei como eh que isto pode ser uma reply do servidor
+                    // sendo que nos guardamos a password
                     printf("user is not logged in\n");
                 }
 
@@ -90,6 +96,11 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
             else if (strcmp(token, "exit") == 0) {
                 if (debug == 1) {
                     printf("exiting...");
+                }
+                if (user_logged_in) {
+                    printf("please log out first\n");
+                } else {
+                    // FIXME exit ports
                 }
                 exit_app(debug);
                 break;

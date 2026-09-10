@@ -128,8 +128,47 @@ int where(struct sockaddr_in dsip, char* input, int debug) { return 0; }
 // FIXME to implement
 int get(struct sockaddr_in dsip, char* input, int debug) { return 0; }
 // FIXME to implement
-int unregister(struct sockaddr_in dsip, int debug) { return 0; }
-// FIXME to implement
+int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
+               char* password, int debug) {
+    char msg[MESSAGE_SIZE];
+    sprintf(msg, "UNR %s %s\n", uuid, password);
+    if (send_message_udp(dsip, udp_sock, msg)) return 1;
+
+    if (receive_msg_udp(dsip, udp_sock, msg)) return 1;
+
+    char* reply = strtok(msg, " ");
+
+    if (is_error(reply)) return 1;
+
+    if (strcmp(reply, "RUR")) {
+        printf("incorrect protocol received\n");
+        return 1;
+    }
+    reply = strtok(NULL, " ");
+
+    if (reply == NULL) {
+        printf("no status given\n");
+        return 1;
+    }
+    if (strcmp(reply, "OK")) {
+        printf("user unregistered succefully\n");
+        return 0;
+    } else if (strcmp(reply, "NOK")) {
+        printf("user not logged in\n");
+        return 1;
+    } else if (strcmp(reply, "UNR")) {
+        printf("user not registered\n");
+        return 1;
+    } else if (strcmp(reply, "WRP")) {
+        // nao percebo como eh que isto acontece se eh o nosso programa a
+        // guardar a password
+        printf("wrong password\n");
+        return 1;
+    }
+    printf("invalid status\n");
+    return 1;
+}
+
 int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
            int debug) {
     char msg[MESSAGE_SIZE];

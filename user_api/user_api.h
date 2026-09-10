@@ -21,9 +21,11 @@ int where(struct sockaddr_in dsip, char* token, int debug);
 // FIXME to implement
 int get(struct sockaddr_in dsip, char* token, int debug);
 // FIXME to implement
-int unregister(struct sockaddr_in dsip, int debug);
+int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
+               char* password, int debug);
 // FIXME to implement
-int logout(struct sockaddr_in dsip, char* uuid, char* password, int debug);
+int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
+           int debug);
 // FIXME to implement
 int exit_app(int debug);
 #endif
