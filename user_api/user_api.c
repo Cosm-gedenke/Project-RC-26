@@ -26,6 +26,7 @@ int check_uuid(char* uuid) {
 
 int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg) {
     // sendto
+    printf("failed to send");
     return 0;
 }
 int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg) {
@@ -77,13 +78,10 @@ int login(struct sockaddr_in dsip, char* input, int debug, int udp_sock,
     strcat(str1, input);
 
     char port[10];
-    sprintf(port, "%d\n", dsip.sin_port);
+    sprintf(port, " %d\n", dsip.sin_port);
     strcat(str1, port);
 
-    if (send_message_udp(dsip, udp_sock, str1)) {
-        printf("failed to send");
-        return 1;
-    }
+    if (send_message_udp(dsip, udp_sock, str1)) return 1;
 
     char reply_buffer[MESSAGE_SIZE];
     if (receive_msg_udp(dsip, udp_sock, reply_buffer)) {
@@ -132,6 +130,45 @@ int get(struct sockaddr_in dsip, char* input, int debug) { return 0; }
 // FIXME to implement
 int unregister(struct sockaddr_in dsip, int debug) { return 0; }
 // FIXME to implement
-int logout(struct sockaddr_in dsip, int debug) { return 0; }
+int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
+           int debug) {
+    char msg[MESSAGE_SIZE];
+    sprintf(msg, "LOU %s %s\n", uuid, password);
+    if (send_message_udp(dsip, udp_sock, msg)) return 1;
+
+    if (receive_msg_udp(dsip, udp_sock, msg)) return 1;
+
+    char* reply = strtok(msg, " ");
+
+    if (is_error(reply)) return 1;
+
+    if (strcmp(reply, "RLO")) {
+        printf("incorrect protocol received\n");
+        return 1;
+    }
+    reply = strtok(NULL, " ");
+
+    if (reply == NULL) {
+        printf("no status given\n");
+        return 1;
+    }
+    if (strcmp(reply, "OK")) {
+        printf("user logged out succefully\n");
+        return 0;
+    } else if (strcmp(reply, "NLG")) {
+        printf("user not logged in\n");
+        return 1;
+    } else if (strcmp(reply, "UNR")) {
+        printf("user not registered\n");
+        return 1;
+    } else if (strcmp(reply, "WRP")) {
+        // nao percebo como eh que isto acontece se eh o nosso programa a
+        // guardar a password
+        printf("wrong password\n");
+        return 1;
+    }
+    printf("invalid status\n");
+    return 1;
+}
 // FIXME to implement
 int exit_app(int debug) { return 0; }

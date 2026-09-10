@@ -77,7 +77,9 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                     printf("logging out...");
                 }
                 if (user_logged_in) {
-                    logout(dsip, uuid, password, debug);
+                    if (!logout(dsip, uuid, password, debug)) {
+                        user_logged_in = 0;
+                    }
                 } else {
                     printf("user is not logged in\n");
                 }
