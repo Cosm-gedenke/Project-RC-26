@@ -54,9 +54,9 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                 if (debug == 1) {
                     printf("logging in...");
                 }
-
                 token = strtok(NULL, " ");
-                if (!login(dsip, token, debug, udp_sock, uuid, password)) {
+
+                if (!login(dsip, urip, token, debug, udp_sock, uuid, password)) {
                     user_logged_in = 1;
                 }
                 break;

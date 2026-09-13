@@ -6,7 +6,7 @@
 #define PASSWORD_LEN 8
 #define UUID_LEN 6
 // FIXME to implement
-int login(struct sockaddr_in dsip, char* token, int debug, int udp_sock,
+int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* token, int debug, int udp_sock,
           char* uuid, char* password);
 // FIXME to implement
 int publish(struct sockaddr_in dsip, char* token, int debug);

@@ -1,15 +1,23 @@
 #include "user_api.h"
 
 #include <arpa/inet.h>
+#include <errno.h>
+#include <netinet/in.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 
 const int MESSAGE_SIZE = 30;
 const char ERROR_CODE[] = "ERR";
-
+/** compares whether a message is an error or not
+returns the value corresponding to the number of letters different between the code and ERR*/ 
 int is_error(char* code) { return strcmp(code, ERROR_CODE); }
 
+/** checks whether the password is valid and returns different values depending on whether the password is valid or not
+
+password- char pointer with password
+
+returns 1 in case it is not valid, 0 otherwise */
 int check_password(char* password) {
     if (strlen(password) != 8) {
         return 1;
@@ -18,50 +26,130 @@ int check_password(char* password) {
 
     return 0;
 }
+/** verifies whether uuid is valid, returns different values depending on whether the uuid is valid or not
+
+uuid- char pointer with user id
+
+returns 1 in case it is not valid, 0 otherwise */
 int check_uuid(char* uuid) {
     // FIXME implement char by char numeric verification, I had no patience
     if (strlen(uuid) != 6) return 1;
     return 0;
 }
 
-int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg) {
-    // sendto
-    printf("failed to send");
+/** sends an udp message to the Directory server
+
+dsip - Directory server sockaddr_in struct
+
+udp_sock - the descriptor for the udp_sock binded to the process
+
+msg - the message to be sent over char pointer
+
+debug - debug int value
+
+returns -1 in case it fails, 0 otherwise */
+int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg, int debug) {
+
+    if ( debug == 1) {
+        char debug_dsip_addr[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
+
+        printf(" current Directory server info:\n");
+        printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
+        printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
+        printf(" now sending message, '%s' to the udp server...\n", msg);
+    }
+    
+    int result = sendto(udp_sock, msg, MESSAGE_SIZE, MSG_CONFIRM, (const struct sockaddr *)&dsip, sizeof(dsip));
+    if (result == -1) {
+        if ( debug == 1) {
+            printf("error: %d\n", errno);
+        }
+        printf("message failed to send, please try again later\n");
+        return -1;
+    }
+
+    if (result != MESSAGE_SIZE) {
+        if (debug == 1) {
+            printf("the message sent via UDP failed to be sent with the full message length, we need to handle this properly\n");
+        }
+    }
+    
+    if (debug == 1) {
+        printf("the message was sent via udp\n");
+    }
+
     return 0;
 }
-int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg) {
-    // receive msg
+
+/** receive a message from the Directory Server server
+ 
+dsip - struct sockaddr_in correspoding to the information of the server
+
+udp_sock - int descriptor of the socket binded to this process
+
+msg - char pointer corresponding to the buffer to load the message into
+
+debug - int debug for debugging
+*/
+int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg, int debug) {
+    int size = recvfrom(udp_sock, msg, 1024, MSG_WAITALL, (struct sockaddr *)&dsip, (socklen_t *)sizeof(dsip));
+    // null terminate the received info
+    msg[size] = '\0';
+    
+    if (debug == 1) {
+        printf("received the following message from the server:\n %s", msg);
+    }
+
     return 0;
 }
 // FIXME to implement
-int login(struct sockaddr_in dsip, char* input, int debug, int udp_sock,
+int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int debug, int udp_sock,
           char* uuid, char* password) {
+    
     char uuid_temp[UUID_LEN + 1];
+    char message[MESSAGE_SIZE + 1];
+    message[MESSAGE_SIZE] = '\0';
+    strcat(message, "LIN ");
+    
+    if (input == NULL) {
+        printf("login function is as follows:\n login UUID password, your input lacked that");
+        return -1;
+    }
+
     char password_temp[PASSWORD_LEN + 1];
 
+    //FIXME keep in mind this isn't working, probably because.. I don't fucking know tbh
+    // maybe input isn't null terminated and it gives up
+    strcpy(uuid_temp, input);
+
+    password_temp[PASSWORD_LEN] = '\0';
     if (debug == 1) {
         printf(
             " now entered into logging in function, this is your respective "
-            "UID input:\n {%s}",
+            "UID input:\n {%s}\n",
             input);
     }
-    input = strtok(NULL, " ");
-    // maybe we have to store the value for print message
+
     if (check_uuid(input)) {
         printf(
             " your UUID is not a six digit one, or not numeric please "
             "understand that's an invalid user!\n");
         return -1;
     }
-    strcpy(uuid_temp, input);
+    
+    strcat(message, input);
+    strcat(message, " ");
 
-    // FIXME why allocated dinamically
-    char str1[MESSAGE_SIZE];
-    str1[0] = '\0';
-    strcat(str1, "LIN ");
-    strcat(str1, input);
 
     input = strtok(NULL, " ");
+    // maybe we have to store the value for print message
+    if (input == NULL) {
+        printf("login function is as follows:\n login UUID password, your input lacked that");
+        return -1;
+    }
+
+
     if (debug == 1) {
         printf(
             " now entered into logging in function, this is your respective "
@@ -75,16 +163,19 @@ int login(struct sockaddr_in dsip, char* input, int debug, int udp_sock,
         return -1;
     }
     strcpy(password_temp, input);
-    strcat(str1, input);
+    strcat(message, input);
 
     char port[10];
-    sprintf(port, " %d\n", dsip.sin_port);
-    strcat(str1, port);
-
-    if (send_message_udp(dsip, udp_sock, str1)) return 1;
+    sprintf(port, " %d\n", ntohs(urip.sin_port));
+    strcat(message, port);
+    if (debug == 1) {
+        printf(" the message being sent is:\n %s", message);
+    }
+    
+    if (send_message_udp(dsip, udp_sock, message, debug)) return 1;
 
     char reply_buffer[MESSAGE_SIZE];
-    if (receive_msg_udp(dsip, udp_sock, reply_buffer)) {
+    if (receive_msg_udp(dsip, udp_sock, reply_buffer,debug)) {
         printf("could not send message");
         return 1;
     }
@@ -132,9 +223,9 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
                char* password, int debug) {
     char msg[MESSAGE_SIZE];
     sprintf(msg, "UNR %s %s\n", uuid, password);
-    if (send_message_udp(dsip, udp_sock, msg)) return 1;
+    if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
 
-    if (receive_msg_udp(dsip, udp_sock, msg)) return 1;
+    if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
 
     char* reply = strtok(msg, " ");
 
@@ -173,9 +264,9 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
            int debug) {
     char msg[MESSAGE_SIZE];
     sprintf(msg, "LOU %s %s\n", uuid, password);
-    if (send_message_udp(dsip, udp_sock, msg)) return 1;
+    if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
 
-    if (receive_msg_udp(dsip, udp_sock, msg)) return 1;
+    if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
 
     char* reply = strtok(msg, " ");
 

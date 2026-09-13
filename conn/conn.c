@@ -18,7 +18,6 @@ int open_port_udp(int debug) {
   udp_address.sin_family = AF_INET; // internet address family
   udp_address.sin_addr.s_addr = htonl(INADDR_ANY); // attach to all interfaces, 0.0.0.0 FIXME might need to change this, technically unsafe.
   udp_address.sin_port = htons(atoi("2000"));
-  return 0;
 
   if((sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) < 0) {
       printf("failed to open UDP socket on port: %d\n consider activating debug mode or switching ports",2000);
@@ -35,7 +34,7 @@ int open_port_udp(int debug) {
       printf(" failed to bind to port %d over UDP, this shouldn't have happened", 2000);
   }
     
-    return sock;
+  return sock;
 }
 
 int open_port_tcp(struct sockaddr_in urip, int debug) {

@@ -6,8 +6,8 @@
 #include <arpa/inet.h>
 #include "app/app.h"
 // only necessary for default tests, we might get it eventually I suppose
-const char DEFAULT_DS_PORT[10] = "8080";
-const char DEFAULT_DS_ADDRESS[INET_ADDRSTRLEN] = "0.0.0.0";
+const char DEFAULT_DS_PORT[10] = "59000";
+const char DEFAULT_DS_ADDRESS[INET_ADDRSTRLEN] = "193.136.138.142";
 const char DEFAULT_USER_ADDRESS[INET_ADDRSTRLEN] = "127.0.0.1";
 
 // usage function throws an error if the arguments aren't properly defined
@@ -90,6 +90,7 @@ int main(int argc, char **argv)
         printf("DEBUG, DS server socket: %s\n", debug_dsip_sock);
         printf("DEBUG, User server socket: %s\n", debug_urip_sock);
     }
+
     run_app(dsip, urip, debug);
     return 0;
 }
