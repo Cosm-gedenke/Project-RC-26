@@ -1,19 +1,22 @@
 #include "user_api.h"
-#include <stdlib.h>
+
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 
 const int MESSAGE_SIZE = 30;
 const char ERROR_CODE[] = "ERR";
 /** compares whether a message is an error or not
-returns the value corresponding to the number of letters different between the code and ERR*/ 
+returns the value corresponding to the number of letters different between the
+code and ERR*/
 int is_error(char* code) { return strcmp(code, ERROR_CODE); }
 
-/** checks whether the password is valid and returns different values depending on whether the password is valid or not
+/** checks whether the password is valid and returns different values depending
+on whether the password is valid or not
 
 password- char pointer with password
 
@@ -26,7 +29,8 @@ int check_password(char* password) {
 
     return 0;
 }
-/** verifies whether uuid is valid, returns different values depending on whether the uuid is valid or not
+/** verifies whether uuid is valid, returns different values depending on
+whether the uuid is valid or not
 
 uuid- char pointer with user id
 
@@ -48,9 +52,9 @@ msg - the message to be sent over char pointer
 debug - debug int value
 
 returns -1 in case it fails, 0 otherwise */
-int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg, int debug) {
-
-    if ( debug == 1) {
+int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
+                     int debug) {
+    if (debug == 1) {
         char debug_dsip_addr[INET_ADDRSTRLEN];
         inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
 
@@ -59,10 +63,11 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg, int debug
         printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
         printf(" now sending message, '%s' to the udp server...\n", msg);
     }
-    
-    int result = sendto(udp_sock, msg, MESSAGE_SIZE, MSG_CONFIRM, (const struct sockaddr *)&dsip, sizeof(dsip));
+
+    int result = sendto(udp_sock, msg, MESSAGE_SIZE, 0,
+                        (const struct sockaddr*)&dsip, sizeof(dsip));
     if (result == -1) {
-        if ( debug == 1) {
+        if (debug == 1) {
             printf("error: %d\n", errno);
         }
         printf("message failed to send, please try again later\n");
@@ -71,10 +76,12 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg, int debug
 
     if (result != MESSAGE_SIZE) {
         if (debug == 1) {
-            printf("the message sent via UDP failed to be sent with the full message length, we need to handle this properly\n");
+            printf(
+                "the message sent via UDP failed to be sent with the full "
+                "message length, we need to handle this properly\n");
         }
     }
-    
+
     if (debug == 1) {
         printf("the message was sent via udp\n");
     }
@@ -83,8 +90,9 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg, int debug
 }
 
 /** receive a message from the Directory Server server
- 
-dsip - struct sockaddr_in correspoding to the information of the directory server
+
+dsip - struct sockaddr_in correspoding to the information of the directory
+server
 
 udp_sock - int descriptor of the socket binded to this process
 
@@ -92,11 +100,17 @@ msg - char pointer corresponding to the buffer to load the message into
 
 debug - int debug for debugging
 */
-int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg, int debug) {
-    int size = recvfrom(udp_sock, msg, 1024, MSG_WAITALL, (struct sockaddr *)&dsip, (socklen_t *)sizeof(dsip));
+int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
+                    int debug) {
+    int size = recvfrom(udp_sock, msg, 1024, MSG_WAITALL,
+                        (struct sockaddr*)&dsip, (socklen_t*)sizeof(dsip));
+    if (size == -1) {
+        printf("error receiving message\n");
+        return 1;
+    }
     // null terminate the received info
     msg[size] = '\0';
-    
+
     if (debug == 1) {
         printf("received the following message from the server:\n %s", msg);
     }
@@ -106,8 +120,9 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg, int debug)
 
 // FIXME change login function to store info about user
 /** logs in into the directory server
- 
-dsip - struct sockaddr_in correspoding to the information of the directory server
+
+dsip - struct sockaddr_in correspoding to the information of the directory
+server
 
 urip - struct sockaddr_in correspoding to the information of the user server
 
@@ -121,25 +136,22 @@ password - char pointer for password
 
 debug - int for debugging
 */
-int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int debug, int udp_sock,
-          char* uuid, char* password) {
-    
+int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
+          int debug, int udp_sock, char* uuid, char* password) {
     char uuid_temp[UUID_LEN + 1];
+    char password_temp[PASSWORD_LEN + 1];
     char message[MESSAGE_SIZE + 1];
-    message[MESSAGE_SIZE] = '\0';
+    message[0] = uuid_temp[0] = password_temp[0] = '\0';
     strcat(message, "LIN ");
-    
+
     if (input == NULL) {
-        printf("login function is as follows:\n login UUID password, your input lacked that");
+        printf(
+            "login function is as follows:\n login UUID password, your input "
+            "lacked that");
         return -1;
     }
-
-    char password_temp[PASSWORD_LEN + 1];
-
-    //FIXME not working, change to memcpy and test it
     strcpy(uuid_temp, input);
 
-    password_temp[PASSWORD_LEN] = '\0';
     if (debug == 1) {
         printf(
             " now entered into logging in function, this is your respective "
@@ -156,14 +168,14 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int deb
     strcat(message, input);
     strcat(message, " ");
 
-
     input = strtok(NULL, " ");
-    // maybe we have to store the value for print message
+
     if (input == NULL) {
-        printf("login function is as follows:\n login UUID password, your input lacked that");
+        printf(
+            "login function is as follows:\n login UUID password, your input "
+            "lacked that");
         return -1;
     }
-
 
     if (debug == 1) {
         printf(
@@ -177,22 +189,23 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int deb
             "please understand that's an invalid user!\n");
         return -1;
     }
-    //password temporary not actually storing anything
+    // password temporary not actually storing anything
     strcpy(password_temp, input);
     strcat(message, input);
 
     char port[10];
-    sprintf(port, " %d", ntohs(urip.sin_port));
+    sprintf(port, " %d\n", ntohs(urip.sin_port));
     strcat(message, port);
     if (debug == 1) {
         printf(" the message being sent is:\n %s", message);
     }
-    
+    printf("\n\n %s %s\n\n", uuid_temp, password_temp);
+
     if (send_message_udp(dsip, udp_sock, message, debug)) return 1;
 
     char reply_buffer[MESSAGE_SIZE];
-    if (receive_msg_udp(dsip, udp_sock, reply_buffer,debug)) {
-        printf("could not send message");
+    if (receive_msg_udp(dsip, udp_sock, reply_buffer, debug)) {
+        printf("could not receive message");
         return 1;
     }
     char* reply = strtok(reply_buffer, " ");
@@ -201,21 +214,21 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int deb
         printf("unexpected protocol message sent\n");
         return 1;
     }
-    //FIXME change this, inconsistent nesting in functions is confusing
+    // FIXME change this, inconsistent nesting in functions is confusing
     if (!strcmp(reply, "RLI")) {
         reply = strtok(NULL, " ");
-        
-        if (!strncmp(reply, "OK",2)) {
-            printf("user logged in succesfully\n");
-            strcpy(uuid, uuid_temp);
-            strcpy(password, password_temp);
+
+        if (!strncmp(reply, "OK", 2)) {
+            printf("user %s logged in succesfully\n", uuid);
+            memcpy(uuid, uuid_temp, UUID_LEN + 1);
+            memcpy(password, password_temp, PASSWORD_LEN + 1);
             return 0;
         }
         if (!strncmp(reply, "NOK", 3)) {
             printf("incorrect password\n");
             return 1;
         }
-        
+
         if (!strcmp(reply, "REG")) {
             strcpy(uuid, uuid_temp);
             strcpy(password, password_temp);
@@ -223,7 +236,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int deb
             return 0;
         }
     }
-    
+
     printf("unexpected protocol message received");
     return 1;
 }
@@ -240,10 +253,12 @@ int versions(struct sockaddr_in dsip, int debug) { return 0; }
 int where(struct sockaddr_in dsip, char* input, int debug) { return 0; }
 // FIXME to implement
 int get(struct sockaddr_in dsip, char* input, int debug) { return 0; }
-//TODO make sure it works, in theory it doesn't currently due to login not storing passwords
+// TODO make sure it works, in theory it doesn't currently due to login not
+// storing passwords
 /** unregisters user from the directory server
- 
-dsip - struct sockaddr_in correspoding to the information of the directory server
+
+dsip - struct sockaddr_in correspoding to the information of the directory
+server
 
 udp-sock - int descriptor for sock binded to this process
 
@@ -295,11 +310,12 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
     return 1;
 }
 
-//just works, once again if login is functional
+// just works, once again if login is functional
 
 /** logs out of the directory server
- 
-dsip - struct sockaddr_in correspoding to the information of the directory server
+
+dsip - struct sockaddr_in correspoding to the information of the directory
+server
 
 udp-sock - int descriptor for sock binded to this process
 
@@ -321,7 +337,7 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
 
     if (is_error(reply)) return 1;
 
-    if (strncmp(reply, "RLO",3)) {
+    if (strncmp(reply, "RLO", 3)) {
         printf("incorrect protocol received\n");
         return 1;
     }

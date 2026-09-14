@@ -56,7 +56,8 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                 }
                 token = strtok(NULL, " ");
 
-                if (!login(dsip, urip, token, debug, udp_sock, uuid, password)) {
+                if (!login(dsip, urip, token, debug, udp_sock, uuid,
+                           password)) {
                     user_logged_in = 1;
                 }
                 break;
@@ -101,8 +102,8 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                     printf("please log out first\n");
                 } else {
                     // FIXME exit ports
+                    exit_app(debug);
                 }
-                exit_app(debug);
                 break;
             }
 
