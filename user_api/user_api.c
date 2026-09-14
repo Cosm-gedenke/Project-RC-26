@@ -1,9 +1,8 @@
 #include "user_api.h"
-
+#include<unistd.h>
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
-#include <netinet/in.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -105,20 +104,33 @@ debug - int debug for debugging
 */
 int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
                     int debug) {
-    int size = recvfrom(udp_sock, msg, 1024, MSG_WAITALL,
-                        (struct sockaddr*)&dsip, (socklen_t*)sizeof(dsip));
-    if (size == -1) {
-        printf("error receiving message\n");
-        return 1;
-    }
-    // null terminate the received info
-    msg[size] = '\0';
+    int i = 0;
+    int size;
+    socklen_t slen = sizeof(dsip);
+    
+    while (i < 4) {
+        i++;
+        size = recvfrom(udp_sock, msg, 1024, 0,
+                            (struct sockaddr*)&dsip, &slen);
+        if (size == -1) {
+            if (debug == 1){
+                printf("error receiving message\n trying again: %d", errno);
+            }
+            //maybe make sleep less, probably not efficient, however it might not be required
+            sleep(1);
+            continue;
+        }
+        
+        // null terminate the received info
+        msg[size] = '\0';
 
-    if (debug == 1) {
-        printf("received the following message from the server:\n %s", msg);
+        if (debug == 1) {
+            printf("received the following message from the server:\n %s", msg);
+        }
+        return 0;
     }
-
-    return 0;
+    printf("wasn't able to receive message, server might be down\n");
+    return 1;
 }
 
 // FIXME change login function to store info about user
@@ -197,10 +209,11 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     strcat(message, input);
 
     char port[10];
-    sprintf(port, " %d\n", ntohs(urip.sin_port));
+    sprintf(port, " %d", ntohs(urip.sin_port));
     strcat(message, port);
     if (debug == 1) {
         printf(" the message being sent is:\n %s", message);
+        printf("\n\n %s %s\n\n", uuid_temp, password_temp);
     }
 
     if (send_message_udp(dsip, udp_sock, message, debug)) return 1;
@@ -210,6 +223,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
         printf("could not receive message");
         return 1;
     }
+    fflush(NULL);
     char* reply = strtok(reply_buffer, " ");
 
     if (!strcmp(reply, "ERR")) {
@@ -221,7 +235,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
         reply = strtok(NULL, " ");
 
         if (!strncmp(reply, "OK", 2)) {
-            printf("user %s logged in succesfully\n", uuid);
+            printf("\nuser %s logged in succesfully\n", uuid);
             memcpy(uuid, uuid_temp, UUID_LEN + 1);
             memcpy(password, password_temp, PASSWORD_LEN + 1);
             return 0;

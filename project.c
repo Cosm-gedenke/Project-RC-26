@@ -82,8 +82,8 @@ int main(int argc, char **argv)
     char debug_urip_sock[8];
 
     inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
-    sprintf(debug_dsip_sock ,"%d",dsip.sin_port);
-    sprintf(debug_dsip_sock ,"%d",urip.sin_port);
+    sprintf(debug_dsip_sock ,"%d",ntohs(dsip.sin_port));
+    sprintf(debug_urip_sock ,"%d",ntohs(urip.sin_port));
 
     if (debug == 1) {
         printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
