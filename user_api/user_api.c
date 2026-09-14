@@ -1,5 +1,5 @@
 #include "user_api.h"
-
+#include <stdlib.h>
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
@@ -84,7 +84,7 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg, int debug
 
 /** receive a message from the Directory Server server
  
-dsip - struct sockaddr_in correspoding to the information of the server
+dsip - struct sockaddr_in correspoding to the information of the directory server
 
 udp_sock - int descriptor of the socket binded to this process
 
@@ -103,7 +103,24 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg, int debug)
 
     return 0;
 }
-// FIXME to implement
+
+// FIXME change login function to store info about user
+/** logs in into the directory server
+ 
+dsip - struct sockaddr_in correspoding to the information of the directory server
+
+urip - struct sockaddr_in correspoding to the information of the user server
+
+input - char pointer input to be sent
+
+udp-sock - int descriptor for sock binded to this process
+
+uuid - char pointer for user id
+
+password - char pointer for password
+
+debug - int for debugging
+*/
 int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int debug, int udp_sock,
           char* uuid, char* password) {
     
@@ -119,8 +136,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int deb
 
     char password_temp[PASSWORD_LEN + 1];
 
-    //FIXME keep in mind this isn't working, probably because.. I don't fucking know tbh
-    // maybe input isn't null terminated and it gives up
+    //FIXME not working, change to memcpy and test it
     strcpy(uuid_temp, input);
 
     password_temp[PASSWORD_LEN] = '\0';
@@ -137,7 +153,6 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int deb
             "understand that's an invalid user!\n");
         return -1;
     }
-    
     strcat(message, input);
     strcat(message, " ");
 
@@ -162,11 +177,12 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int deb
             "please understand that's an invalid user!\n");
         return -1;
     }
+    //password temporary not actually storing anything
     strcpy(password_temp, input);
     strcat(message, input);
 
     char port[10];
-    sprintf(port, " %d\n", ntohs(urip.sin_port));
+    sprintf(port, " %d", ntohs(urip.sin_port));
     strcat(message, port);
     if (debug == 1) {
         printf(" the message being sent is:\n %s", message);
@@ -185,17 +201,21 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int deb
         printf("unexpected protocol message sent\n");
         return 1;
     }
-    if (!strcmp(reply, "RLI") && (reply = strtok(NULL, " ")) != NULL) {
-        if (!strcmp(reply, "OK")) {
+    //FIXME change this, inconsistent nesting in functions is confusing
+    if (!strcmp(reply, "RLI")) {
+        reply = strtok(NULL, " ");
+        
+        if (!strncmp(reply, "OK",2)) {
             printf("user logged in succesfully\n");
             strcpy(uuid, uuid_temp);
             strcpy(password, password_temp);
             return 0;
         }
-        if (!strcmp(reply, "NOK")) {
+        if (!strncmp(reply, "NOK", 3)) {
             printf("incorrect password\n");
             return 1;
         }
+        
         if (!strcmp(reply, "REG")) {
             strcpy(uuid, uuid_temp);
             strcpy(password, password_temp);
@@ -203,9 +223,11 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input, int deb
             return 0;
         }
     }
+    
     printf("unexpected protocol message received");
     return 1;
 }
+
 // FIXME to implement
 int publish(struct sockaddr_in dsip, char* file, int debug) { return 0; }
 // FIXME to implement
@@ -218,11 +240,24 @@ int versions(struct sockaddr_in dsip, int debug) { return 0; }
 int where(struct sockaddr_in dsip, char* input, int debug) { return 0; }
 // FIXME to implement
 int get(struct sockaddr_in dsip, char* input, int debug) { return 0; }
-// FIXME to implement
+//TODO make sure it works, in theory it doesn't currently due to login not storing passwords
+/** unregisters user from the directory server
+ 
+dsip - struct sockaddr_in correspoding to the information of the directory server
+
+udp-sock - int descriptor for sock binded to this process
+
+uuid - char pointer for user id
+
+password - char pointer for password
+
+debug - int for debugging
+*/
+
 int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
                char* password, int debug) {
     char msg[MESSAGE_SIZE];
-    sprintf(msg, "UNR %s %s\n", uuid, password);
+    sprintf(msg, "UNR %s %s", uuid, password);
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
 
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
@@ -231,7 +266,7 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
 
     if (is_error(reply)) return 1;
 
-    if (strcmp(reply, "RUR")) {
+    if (strncmp(reply, "RUR", 3)) {
         printf("incorrect protocol received\n");
         return 1;
     }
@@ -241,16 +276,16 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
         printf("no status given\n");
         return 1;
     }
-    if (strcmp(reply, "OK")) {
+    if (strncmp(reply, "OK", 2)) {
         printf("user unregistered succefully\n");
         return 0;
-    } else if (strcmp(reply, "NOK")) {
+    } else if (strncmp(reply, "NOK", 3)) {
         printf("user not logged in\n");
         return 1;
-    } else if (strcmp(reply, "UNR")) {
+    } else if (strncmp(reply, "UNR", 3)) {
         printf("user not registered\n");
         return 1;
-    } else if (strcmp(reply, "WRP")) {
+    } else if (strncmp(reply, "WRP", 3)) {
         // nao percebo como eh que isto acontece se eh o nosso programa a
         // guardar a password
         printf("wrong password\n");
@@ -260,10 +295,24 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
     return 1;
 }
 
+//just works, once again if login is functional
+
+/** logs out of the directory server
+ 
+dsip - struct sockaddr_in correspoding to the information of the directory server
+
+udp-sock - int descriptor for sock binded to this process
+
+uuid - char pointer for user id
+
+password - char pointer for password
+
+debug - int for debugging
+*/
 int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
            int debug) {
     char msg[MESSAGE_SIZE];
-    sprintf(msg, "LOU %s %s\n", uuid, password);
+    sprintf(msg, "LOU %s %s", uuid, password);
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
 
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
@@ -272,7 +321,7 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
 
     if (is_error(reply)) return 1;
 
-    if (strcmp(reply, "RLO")) {
+    if (strncmp(reply, "RLO",3)) {
         printf("incorrect protocol received\n");
         return 1;
     }
@@ -282,16 +331,16 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
         printf("no status given\n");
         return 1;
     }
-    if (strcmp(reply, "OK")) {
+    if (strncmp(reply, "OK", 2)) {
         printf("user logged out succefully\n");
         return 0;
-    } else if (strcmp(reply, "NLG")) {
+    } else if (strncmp(reply, "NLG", 3)) {
         printf("user not logged in\n");
         return 1;
-    } else if (strcmp(reply, "UNR")) {
+    } else if (strncmp(reply, "UNR", 3)) {
         printf("user not registered\n");
         return 1;
-    } else if (strcmp(reply, "WRP")) {
+    } else if (strncmp(reply, "WRP", 3)) {
         // nao percebo como eh que isto acontece se eh o nosso programa a
         // guardar a password
         printf("wrong password\n");
@@ -300,5 +349,9 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
     printf("invalid status\n");
     return 1;
 }
-// FIXME to implement
-int exit_app(int debug) { return 0; }
+
+// FIXME this might have to clean up dynamic memory, if it is a requisite
+/** exits application
+debug - int for debugging
+*/
+int exit_app(int debug) { exit(0); }
