@@ -1,6 +1,7 @@
 #include "user_api.h"
 
 #include <arpa/inet.h>
+#include <ctype.h>
 #include <errno.h>
 #include <netinet/in.h>
 #include <stdio.h>
@@ -22,11 +23,11 @@ password- char pointer with password
 
 returns 1 in case it is not valid, 0 otherwise */
 int check_password(char* password) {
-    if (strlen(password) != 8) {
+    if (strlen(password) != PASSWORD_LEN) {
         return 1;
     }
-    // FIXME check alfanuemric
-
+    for (char* i = password; i != password + PASSWORD_LEN; i++)
+        if (!isalnum(*i)) return 1;
     return 0;
 }
 /** verifies whether uuid is valid, returns different values depending on
@@ -37,7 +38,9 @@ uuid- char pointer with user id
 returns 1 in case it is not valid, 0 otherwise */
 int check_uuid(char* uuid) {
     // FIXME implement char by char numeric verification, I had no patience
-    if (strlen(uuid) != 6) return 1;
+    if (strlen(uuid) != UUID_LEN) return 1;
+    for (char* i = uuid; i != uuid + UUID_LEN; i++)
+        if (!isdigit(*i)) return 1;
     return 0;
 }
 
@@ -199,7 +202,6 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     if (debug == 1) {
         printf(" the message being sent is:\n %s", message);
     }
-    printf("\n\n %s %s\n\n", uuid_temp, password_temp);
 
     if (send_message_udp(dsip, udp_sock, message, debug)) return 1;
 
