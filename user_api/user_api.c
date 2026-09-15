@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
+
 #include "../conn/conn.h"
 
 const char ERROR_CODE[] = "ERR";
@@ -65,8 +66,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     char uuid_temp[UUID_LEN + 1];
     char password_temp[PASSWORD_LEN + 1];
     char message[MESSAGE_SIZE + 1];
-    message[0] = uuid_temp[0] = password_temp[0] = '\0';
-    strcat(message, "LIN ");
+    uuid_temp[0] = password_temp[0] = '\0';
 
     if (input == NULL) {
         printf(
@@ -74,7 +74,6 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
             "lacked that");
         return -1;
     }
-    strcpy(uuid_temp, input);
 
     if (debug == 1) {
         printf(
@@ -89,8 +88,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
             "understand that's an invalid user!\n");
         return -1;
     }
-    strcat(message, input);
-    strcat(message, " ");
+    strcpy(uuid_temp, input);
 
     input = strtok(NULL, " ");
 
@@ -98,7 +96,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
         printf(
             "login function is as follows:\n login UUID password, your input "
             "lacked that");
-        return -1;
+        return 1;
     }
 
     if (debug == 1) {
@@ -111,15 +109,13 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
         printf(
             " your password is not a eight digit one, or not alphanumeric "
             "please understand that's an invalid user!\n");
-        return -1;
+        return 1;
     }
-    // password temporary not actually storing anything
     strcpy(password_temp, input);
-    strcat(message, input);
 
-    char port[10];
-    sprintf(port, " %d", ntohs(urip.sin_port));
-    strcat(message, port);
+    sprintf(message, "LIN %s %s %d", uuid_temp, password_temp,
+            ntohs(urip.sin_port));
+
     if (debug == 1) {
         printf(" the message being sent is:\n %s", message);
         printf("\n\n %s %s\n\n", uuid_temp, password_temp);
@@ -132,34 +128,34 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
         printf("could not receive message");
         return 1;
     }
-    fflush(NULL);
     char* reply = strtok(reply_buffer, " ");
 
     if (!strcmp(reply, "ERR")) {
         printf("unexpected protocol message sent\n");
         return 1;
     }
-    // FIXME change this, inconsistent nesting in functions is confusing
-    if (!strcmp(reply, "RLI")) {
-        reply = strtok(NULL, " ");
+    if (strcmp(reply, "RLI")) {
+        printf("unexpected protocol message received");
+        return 1;
+    }
 
-        if (!strncmp(reply, "OK", 2)) {
-            memcpy(uuid, uuid_temp, UUID_LEN + 1);
-            memcpy(password, password_temp, PASSWORD_LEN + 1);
-            printf("\nuser %s logged in succesfully\n", uuid);
-            return 0;
-        }
-        if (!strncmp(reply, "NOK", 3)) {
-            printf("incorrect password\n");
-            return 1;
-        }
+    reply = strtok(NULL, " ");
 
-        if (!strncmp(reply, "REG", 3)) {
-            strcpy(uuid, uuid_temp);
-            strcpy(password, password_temp);
-            printf("user registered\n");
-            return 0;
-        }
+    if (!strncmp(reply, "OK", 2)) {
+        memcpy(uuid, uuid_temp, UUID_LEN + 1);
+        memcpy(password, password_temp, PASSWORD_LEN + 1);
+        printf("\nuser %s logged in successfully\n", uuid);
+        return 0;
+    }
+    if (!strncmp(reply, "NOK", 3)) {
+        printf("incorrect password\n");
+        return 1;
+    }
+    if (!strncmp(reply, "REG", 3)) {
+        strcpy(uuid, uuid_temp);
+        strcpy(password, password_temp);
+        printf("user registered\n");
+        return 0;
     }
 
     printf("unexpected protocol message received");
@@ -217,7 +213,7 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
         return 1;
     }
     if (!strncmp(reply, "OK", 2)) {
-        printf("user unregistered succefully\n");
+        printf("user unregistered successfully\n");
         return 0;
     } else if (!strncmp(reply, "NOK", 3)) {
         printf("user not logged in\n");
@@ -234,8 +230,6 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
     printf("invalid status\n");
     return 1;
 }
-
-// just works, once again if login is functional
 
 /** logs out of the directory server
 
@@ -290,8 +284,6 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
     printf("invalid status\n");
     return 1;
 }
-
-// FIXME this might have to clean up dynamic memory, if it is a requisite
 /** exits application
 debug - int for debugging
 */
