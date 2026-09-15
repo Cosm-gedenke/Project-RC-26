@@ -1,5 +1,5 @@
 #include "user_api.h"
-#include<unistd.h>
+
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
@@ -7,13 +7,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <unistd.h>
 
 const int MESSAGE_SIZE = 30;
 const char ERROR_CODE[] = "ERR";
 /** compares whether a message is an error or not
 returns the value corresponding to the number of letters different between the
 code and ERR*/
-int is_error(char* code) { return strcmp(code, ERROR_CODE); }
+int is_error(char* code) { return !strcmp(code, ERROR_CODE); }
 
 /** checks whether the password is valid and returns different values depending
 on whether the password is valid or not
@@ -107,20 +108,20 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
     int i = 0;
     int size;
     socklen_t slen = sizeof(dsip);
-    
+
     while (i < 4) {
         i++;
-        size = recvfrom(udp_sock, msg, 1024, 0,
-                            (struct sockaddr*)&dsip, &slen);
+        size = recvfrom(udp_sock, msg, 1024, 0, (struct sockaddr*)&dsip, &slen);
         if (size == -1) {
-            if (debug == 1){
+            if (debug == 1) {
                 printf("error receiving message\n trying again: %d", errno);
             }
-            //maybe make sleep less, probably not efficient, however it might not be required
+            // maybe make sleep less, probably not efficient, however it might
+            // not be required
             sleep(1);
             continue;
         }
-        
+
         // null terminate the received info
         msg[size] = '\0';
 
@@ -235,9 +236,9 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
         reply = strtok(NULL, " ");
 
         if (!strncmp(reply, "OK", 2)) {
-            printf("\nuser %s logged in succesfully\n", uuid);
             memcpy(uuid, uuid_temp, UUID_LEN + 1);
             memcpy(password, password_temp, PASSWORD_LEN + 1);
+            printf("\nuser %s logged in succesfully\n", uuid);
             return 0;
         }
         if (!strncmp(reply, "NOK", 3)) {
@@ -245,7 +246,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
             return 1;
         }
 
-        if (!strcmp(reply, "REG")) {
+        if (!strncmp(reply, "REG", 3)) {
             strcpy(uuid, uuid_temp);
             strcpy(password, password_temp);
             printf("user registered\n");
@@ -307,16 +308,16 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
         printf("no status given\n");
         return 1;
     }
-    if (strncmp(reply, "OK", 2)) {
+    if (!strncmp(reply, "OK", 2)) {
         printf("user unregistered succefully\n");
         return 0;
-    } else if (strncmp(reply, "NOK", 3)) {
+    } else if (!strncmp(reply, "NOK", 3)) {
         printf("user not logged in\n");
         return 1;
-    } else if (strncmp(reply, "UNR", 3)) {
+    } else if (!strncmp(reply, "UNR", 3)) {
         printf("user not registered\n");
         return 1;
-    } else if (strncmp(reply, "WRP", 3)) {
+    } else if (!strncmp(reply, "WRP", 3)) {
         // nao percebo como eh que isto acontece se eh o nosso programa a
         // guardar a password
         printf("wrong password\n");
@@ -363,16 +364,16 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
         printf("no status given\n");
         return 1;
     }
-    if (strncmp(reply, "OK", 2)) {
+    if (!strncmp(reply, "OK", 2)) {
         printf("user logged out succefully\n");
         return 0;
-    } else if (strncmp(reply, "NLG", 3)) {
+    } else if (!strncmp(reply, "NLG", 3)) {
         printf("user not logged in\n");
         return 1;
-    } else if (strncmp(reply, "UNR", 3)) {
+    } else if (!strncmp(reply, "UNR", 3)) {
         printf("user not registered\n");
         return 1;
-    } else if (strncmp(reply, "WRP", 3)) {
+    } else if (!strncmp(reply, "WRP", 3)) {
         // nao percebo como eh que isto acontece se eh o nosso programa a
         // guardar a password
         printf("wrong password\n");
