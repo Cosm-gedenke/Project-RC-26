@@ -154,7 +154,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     if (!strncmp(reply, "REG", 3)) {
         strcpy(uuid, uuid_temp);
         strcpy(password, password_temp);
-        printf("user registered\n");
+        printf("user %s registered\n", uuid);
         return 0;
     }
 
@@ -213,13 +213,13 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
         return 1;
     }
     if (!strncmp(reply, "OK", 2)) {
-        printf("user unregistered successfully\n");
+        printf("user %s unregistered successfully\n", uuid);
         return 0;
     } else if (!strncmp(reply, "NOK", 3)) {
-        printf("user not logged in\n");
+        printf("user %s not logged in\n", uuid);
         return 1;
     } else if (!strncmp(reply, "UNR", 3)) {
-        printf("user not registered\n");
+        printf("user %s not registered\n", uuid);
         return 1;
     } else if (!strncmp(reply, "WRP", 3)) {
         // nao percebo como eh que isto acontece se eh o nosso programa a
@@ -267,13 +267,13 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
         return 1;
     }
     if (!strncmp(reply, "OK", 2)) {
-        printf("user logged out succefully\n");
+        printf("user %s logged out successfully\n", uuid);
         return 0;
     } else if (!strncmp(reply, "NLG", 3)) {
-        printf("user not logged in\n");
+        printf("user %s not logged in\n", uuid);
         return 1;
     } else if (!strncmp(reply, "UNR", 3)) {
-        printf("user not registered\n");
+        printf("user %s not registered\n", uuid);
         return 1;
     } else if (!strncmp(reply, "WRP", 3)) {
         // nao percebo como eh que isto acontece se eh o nosso programa a
