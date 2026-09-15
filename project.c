@@ -5,10 +5,12 @@
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include "app/app.h"
-// only necessary for default tests, we might get it eventually I suppose
+
 const char DEFAULT_DS_PORT[10] = "59000";
 const char DEFAULT_DS_ADDRESS[INET_ADDRSTRLEN] = "193.136.138.142";
 const char DEFAULT_USER_ADDRESS[INET_ADDRSTRLEN] = "127.0.0.1";
+
+// only necessary for default tests, we might get it eventually I suppose
 
 // usage function throws an error if the arguments aren't properly defined
 

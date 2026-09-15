@@ -2,14 +2,13 @@
 
 #include <arpa/inet.h>
 #include <ctype.h>
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include "../conn/conn.h"
 
-const int MESSAGE_SIZE = 30;
 const char ERROR_CODE[] = "ERR";
 /** compares whether a message is an error or not
 returns the value corresponding to the number of letters different between the
@@ -43,97 +42,6 @@ int check_uuid(char* uuid) {
         if (!isdigit(*i)) return 1;
     return 0;
 }
-
-/** sends an udp message to the Directory server
-
-dsip - Directory server sockaddr_in struct
-
-udp_sock - the descriptor for the udp_sock binded to the process
-
-msg - the message to be sent over char pointer
-
-debug - debug int value
-
-returns -1 in case it fails, 0 otherwise */
-int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
-                     int debug) {
-    if (debug == 1) {
-        char debug_dsip_addr[INET_ADDRSTRLEN];
-        inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
-
-        printf(" current Directory server info:\n");
-        printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
-        printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
-        printf(" now sending message, '%s' to the udp server...\n", msg);
-    }
-
-    int result = sendto(udp_sock, msg, MESSAGE_SIZE, 0,
-                        (const struct sockaddr*)&dsip, sizeof(dsip));
-    if (result == -1) {
-        if (debug == 1) {
-            printf("error: %d\n", errno);
-        }
-        printf("message failed to send, please try again later\n");
-        return -1;
-    }
-
-    if (result != MESSAGE_SIZE) {
-        if (debug == 1) {
-            printf(
-                "the message sent via UDP failed to be sent with the full "
-                "message length, we need to handle this properly\n");
-        }
-    }
-
-    if (debug == 1) {
-        printf("the message was sent via udp\n");
-    }
-
-    return 0;
-}
-
-/** receive a message from the Directory Server server
-
-dsip - struct sockaddr_in correspoding to the information of the directory
-server
-
-udp_sock - int descriptor of the socket binded to this process
-
-msg - char pointer corresponding to the buffer to load the message into
-
-debug - int debug for debugging
-*/
-int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
-                    int debug) {
-    int i = 0;
-    int size;
-    socklen_t slen = sizeof(dsip);
-
-    while (i < 4) {
-        i++;
-        size = recvfrom(udp_sock, msg, 1024, 0, (struct sockaddr*)&dsip, &slen);
-        if (size == -1) {
-            if (debug == 1) {
-                printf("error receiving message\n trying again: %d", errno);
-            }
-            // maybe make sleep less, probably not efficient, however it might
-            // not be required
-            sleep(1);
-            continue;
-        }
-
-        // null terminate the received info
-        msg[size] = '\0';
-
-        if (debug == 1) {
-            printf("received the following message from the server:\n %s", msg);
-        }
-        return 0;
-    }
-    printf("wasn't able to receive message, server might be down\n");
-    return 1;
-}
-
 // FIXME change login function to store info about user
 /** logs in into the directory server
 
