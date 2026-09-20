@@ -6,9 +6,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "../conn/conn.h"
+
+#define WRP "wrong password\n"
+#define NLG "not logged in\n"
+#define UNR "not registered\n"
 
 const char ERROR_CODE[] = "ERR";
 /** compares whether a message is an error or not
@@ -161,9 +166,83 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     printf("unexpected protocol message received");
     return 1;
 }
+int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
+            char* password, int debug) {
+    char filename[FILENAME_MAX];
+    filename[0] = '\0';
 
-// FIXME to implement
-int publish(struct sockaddr_in dsip, char* file, int debug) { return 0; }
+    if (input == NULL) {
+        printf(
+            "publish function is as follows:\n publish filename label, your "
+            "input lacked that");
+        return -1;
+    }
+
+    if (debug == 1) {
+        printf(
+            " now entered into publishing function, this is your respective "
+            "filename input:\n {%s}\n",
+            input);
+    }
+
+    if (access(input, F_OK)) {
+        printf(" file not found in the local directory\n");
+        return 1;
+    }
+    struct stat file_info;
+    strcpy(filename, input);
+
+    if (stat(filename, &file_info) != 0) {
+        printf("Error getting file size.");
+        return 1;
+    }
+
+    input = strtok(NULL, " ");
+
+    if (input == NULL) {
+        printf(
+            "publish function is as follows:\n publish filename label, "
+            "your input lacked that");
+        return 1;
+    }
+    char msg[FILENAME_MAX * 2];
+    sprintf(msg, "PUB %s %s %s %ld %s\n", uuid, password, filename,
+            file_info.st_size, input);
+    if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
+    if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
+
+    char* reply = strtok(msg, " ");
+    // FIXME mensagens de erro tem de ser as do enunciado
+    if (strncmp(reply, "RPB", 3)) {
+        printf("incorrect protocol received\n");
+        return 1;
+    }
+    if (is_error(reply)) return 1;
+    reply = strtok(NULL, " ");
+
+    if (reply == NULL) {
+        printf("no status given\n");
+        return 1;
+    }
+    if (!strncmp(reply, "OK", 2)) {
+        printf("file %s published successfully\n", filename);
+        return 0;
+    } else if (!strncmp(reply, "NOK", 3)) {
+        printf("file %s could not be published\n", filename);
+        return 1;
+    } else if (!strncmp(reply, "UNR", 3)) {
+        printf(UNR);
+        return 1;
+    } else if (!strncmp(reply, "WRP", 3)) {
+        printf(WRP);
+        return 1;
+    } else if (!strncmp(reply, "NLG", 3)) {
+        printf(NLG);
+        return 1;
+    }
+    printf("invalid status\n");
+    return 1;
+}
 // FIXME to implement
 int remove_file(struct sockaddr_in dsip, char* file, int debug) { return 0; }
 // FIXME to implement
@@ -287,4 +366,7 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
 /** exits application
 debug - int for debugging
 */
-int exit_app(int debug) { exit(0); }
+int exit_app(int debug) {
+    // FIXME close sockets
+    exit(0);
+}
