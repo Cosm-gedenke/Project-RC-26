@@ -115,6 +115,20 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                 token = strtok(NULL, " ");
                 publish(dsip, udp_sock, token, uuid, password, debug);
                 break;
+            } else if (strcmp(token, "remove") == 0) {
+                if (debug == 1) {
+                    printf("removing...");
+                }
+                token = strtok(NULL, " ");
+                remove_file(dsip, udp_sock, token, uuid, password, debug);
+                break;
+            } else if (strcmp(token, "list") == 0) {
+                if (debug == 1) {
+                    printf("removing...");
+                }
+
+                list(dsip, udp_sock, debug);
+                break;
             }
 
             printf("the command isn't implemented or recognized :(");

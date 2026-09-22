@@ -15,6 +15,10 @@
 #define NLG "not logged in\n"
 #define UNR "not registered\n"
 
+// TODO validation limits sao diferentes, rever
+//  TODO meter o print no is_error
+//  TODO verificar os prints, que teem de ser iguais ao enunciado
+
 const char ERROR_CODE[] = "ERR";
 /** compares whether a message is an error or not
 returns the value corresponding to the number of letters different between the
@@ -206,7 +210,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
         return 1;
     }
     char msg[FILENAME_MAX * 2];
-    sprintf(msg, "PUB %s %s %s %ld %s\n", uuid, password, filename,
+    sprintf(msg, "PUB %s %s %s %lld %s", uuid, password, filename,
             file_info.st_size, input);
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
@@ -217,8 +221,10 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
         printf("incorrect protocol received\n");
         return 1;
     }
-    if (is_error(reply)) return 1;
     reply = strtok(NULL, " ");
+    if (is_error(reply)) {
+        return 1;
+    }
 
     if (reply == NULL) {
         printf("no status given\n");
@@ -244,9 +250,103 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     return 1;
 }
 // FIXME to implement
-int remove_file(struct sockaddr_in dsip, char* file, int debug) { return 0; }
+int remove_file(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
+                char* password, int debug) {
+    if (input == NULL) {
+        printf(
+            "remove function is as follows:\n remove filename, your "
+            "input lacked that");
+        return 1;
+    }
+
+    if (debug == 1) {
+        printf(
+            " now entered into removing function, this is your respective "
+            "filename input:\n {%s}\n",
+            input);
+    }
+
+    char msg[FILENAME_MAX * 2];
+    sprintf(msg, "REM %s %s %s", uuid, password, input);
+    if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
+    if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
+
+    char* reply = strtok(msg, " ");
+    // FIXME mensagens de erro tem de ser as do enunciado
+    if (strncmp(reply, "RRM", 3)) {
+        printf("incorrect protocol received\n");
+        return 1;
+    }
+    reply = strtok(NULL, " ");
+    if (is_error(reply)) {
+        printf("error");
+        return 1;
+    }
+
+    if (reply == NULL) {
+        printf("no status given\n");
+        return 1;
+    }
+    if (!strncmp(reply, "OK", 2)) {
+        printf("file %s removed successfully\n", input);
+        return 0;
+    } else if (!strncmp(reply, "NOK", 3)) {
+        printf("file %s was not published\n", input);
+        return 1;
+    } else if (!strncmp(reply, "UNR", 3)) {
+        printf(UNR);
+        return 1;
+    } else if (!strncmp(reply, "WRP", 3)) {
+        printf(WRP);
+        return 1;
+    } else if (!strncmp(reply, "NLG", 3)) {
+        printf(NLG);
+        return 1;
+    }
+    printf("invalid status\n");
+    return 1;
+}
 // FIXME to implement
-int list(struct sockaddr_in dsip, char* input, int debug) { return 0; }
+int list(struct sockaddr_in dsip, int udp_sock, int debug) {
+    char msg[(FILENAME_MAX + 1) * 50 + 4];
+    if (send_message_udp(dsip, udp_sock, "LST", debug)) return 1;
+    if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
+
+    char* reply = strtok(msg, " ");
+    // FIXME mensagens de erro tem de ser as do enunciado
+    if (strncmp(reply, "RLS", 3)) {
+        printf("incorrect protocol received\n");
+        return 1;
+    }
+    reply = strtok(NULL, " ");
+    if (is_error(reply)) {
+        printf("error");
+        return 1;
+    }
+
+    if (reply == NULL) {
+        printf("no status given\n");
+        return 1;
+    }
+    if (strncmp(reply, "OK", 2)) {
+        if (!strncmp(reply, "NOK", 3)) {
+            printf("no files were published\n");
+            return 0;
+        } else {
+            printf("invalid status\n");
+            return 1;
+        }
+    }
+    printf("here are the published files\n");
+    char* file = strtok(NULL, " ");
+    do {
+        // FIXME talvez meter uma contagem
+        printf("%s\n", file);
+        file = strtok(NULL, " ");
+    } while (file != NULL);
+    printf("these are all of the published files\n");
+    return 0;
+}
 // FIXME to implement
 int versions(struct sockaddr_in dsip, int debug) { return 0; }
 // FIXME to implement
