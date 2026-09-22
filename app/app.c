@@ -34,7 +34,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
         printf(
             " \ninput your command, your options are:\n login: logs your user "
             "in with your UID\n unregister: removes your user from the "
-            "database? I don't know how it's implemented.\n logout: logs your "
+            "database\n logout: logs your "
             "account out\n exit: exits the application\n");
         fgets(input, sizeof(input), stdin);
         // removes trailing input \n
@@ -71,6 +71,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
                 if (!unregister(dsip, udp_sock, uuid, password, debug)) {
                     user_logged_in = 0;
+
                     // FIXME possivelmente por password e user a zeros
                 }
                 break;
@@ -83,7 +84,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                 if (user_logged_in) {
                     if (!logout(dsip, udp_sock, uuid, password, debug)) {
                         user_logged_in = 0;
-                        // FIXME possivelmente por password e user a zeros
+                        uuid[0] = password[0] = '\0';
                     }
                 } else {
                     // nao sei como eh que isto pode ser uma reply do servidor
@@ -104,6 +105,15 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                     // FIXME exit ports
                     exit_app(debug);
                 }
+                break;
+            }
+
+            else if (strcmp(token, "publish") == 0) {
+                if (debug == 1) {
+                    printf("publishing...");
+                }
+                token = strtok(NULL, " ");
+                publish(dsip, udp_sock, token, uuid, password, debug);
                 break;
             }
 
