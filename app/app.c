@@ -35,7 +35,11 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
             " \ninput your command, your options are:\n login: logs your user "
             "in with your UID\n unregister: removes your user from the "
             "database\n logout: logs your "
-            "account out\n exit: exits the application\n");
+            "account out\n publish: publishes your resource\n remove: removes "
+            "the "
+            "user's published resource\n list: lists all available resources\n "
+            "versions: list the existing versions of resource\n exit: "
+            "exits the application\n");
         fgets(input, sizeof(input), stdin);
         // removes trailing input \n
         input[strcspn(input, "\n")] = '\0';
