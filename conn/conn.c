@@ -25,7 +25,7 @@ int open_port_udp(int debug) {
     udp_address.sin_family = AF_INET;  // internet address family
     udp_address.sin_addr.s_addr =
         htonl(INADDR_ANY);  // attach to all interfaces, 0.0.0.0 FIXME might
-                            // need to change this, technically unsafe.
+                            // need to change this, technically unsafe for a client.
     udp_address.sin_port = htons(atoi("2000"));
 
     if ((sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) < 0) {
