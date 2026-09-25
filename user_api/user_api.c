@@ -347,8 +347,23 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
     printf("these are all of the published files\n");
     return 0;
 }
+
 // FIXME to implement
-int versions(struct sockaddr_in dsip, int debug) { return 0; }
+int versions(struct sockaddr_in dsip, char* token, int tcp_sock, int debug) {
+
+     int result = send_message_tcp(dsip, tcp_sock, token, debug);
+     if (result != 0) {
+         printf("didn't send message");
+         return 1;
+     }
+     printf("here result send message: %d\n", result);
+     printf("\n waiting to receive message from the server...\n");
+     char* msg = (char *)malloc(sizeof(char)* (MESSAGE_SIZE + 1));
+
+     receive_message_tcp(dsip, tcp_sock, msg, debug);
+     printf("%s\n", msg);
+     return 0;
+}
 // FIXME to implement
 int where(struct sockaddr_in dsip, char* input, int debug) { return 0; }
 // FIXME to implement

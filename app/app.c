@@ -119,6 +119,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                 token = strtok(NULL, " ");
                 publish(dsip, udp_sock, token, uuid, password, debug);
                 break;
+
             } else if (strcmp(token, "remove") == 0) {
                 if (debug == 1) {
                     printf("removing...");
@@ -126,12 +127,18 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                 token = strtok(NULL, " ");
                 remove_file(dsip, udp_sock, token, uuid, password, debug);
                 break;
+
             } else if (strcmp(token, "list") == 0) {
                 if (debug == 1) {
                     printf("removing...");
                 }
 
                 list(dsip, udp_sock, debug);
+                break;
+                
+            } else if (strcmp(token, "versions") == 0) {
+                token = strtok(NULL, " ");
+                versions(dsip, token, tcp_sock, debug);
                 break;
             }
 

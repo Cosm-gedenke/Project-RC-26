@@ -1,12 +1,17 @@
+#include "conn.h"
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
 #include <unistd.h>
 const int MESSAGE_SIZE = 2 * FILENAME_MAX;
 /** opens a port and binds to it for utilization by an app/client server
 keep in mind this does MUST be kept track of to be unbinded at the end
+
+int debug - debug integer flag for debugging
 */
 int open_port_udp(int debug) {
     if (debug == 1) {
@@ -46,6 +51,13 @@ int open_port_udp(int debug) {
 
     return sock;
 }
+/** opens a port and binds to it for utilization by an app/client server
+keep in mind this does MUST be kept track of to be unbinded at the end
+
+struct sockaddr_in urip - the struct responsible for the user client server
+
+int debug- int debug for debugging 
+*/
 
 int open_port_tcp(struct sockaddr_in urip, int debug) {
     int sock;
@@ -168,4 +180,43 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
     }
     printf("wasn't able to receive message, server might be down\n");
     return 1;
+}
+
+/** sends a message via tcp to the Directory Server server
+
+dsip - struct sockaddr_in correspoding to the information of the directory
+server
+
+tcp_sock - int descriptor of the socket binded to this process
+
+msg - char pointer corresponding to the buffer to load the message into
+
+debug - int debug for debugging
+*/
+
+int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg, int debug) {
+    
+    if (connect(tcp_sock, (struct sockaddr*)&dsip, sizeof(dsip)) != 0){
+        printf("failed to connect to the Directory Server server");
+        return 1;
+    }
+    printf("connected to the server\n");
+    char buffer[FILENAME_MAX * 2];
+    sprintf(buffer, "%s", msg);
+    int size = sizeof(buffer);
+    // this might return an error
+    int result = send(tcp_sock, buffer, size, 0);
+    if (result != 0) {
+        printf("error lol");
+    }
+    
+    return 0;
+}
+
+int receive_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* message, int debug) {
+    char buffer[MESSAGE_SIZE + 1];
+    printf("bazinga\n");
+    int i=0;
+    sprintf(message, "%s", buffer);
+    return 0;
 }
