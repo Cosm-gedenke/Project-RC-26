@@ -156,10 +156,10 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
     int i = 0;
     int size;
     socklen_t slen = sizeof(dsip);
-
     while (i < 4) {
         i++;
         size = recvfrom(udp_sock, msg, 1024, 0, (struct sockaddr*)&dsip, &slen);
+
         if (size == -1) {
             if (debug == 1) {
                 printf("error receiving message\n trying again: %d", errno);
@@ -200,12 +200,16 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg, int debug
         printf("failed to connect to the Directory Server server");
         return 1;
     }
-    printf("connected to the server\n");
-    char buffer[FILENAME_MAX * 2];
-    sprintf(buffer, "%s", msg);
-    int size = sizeof(buffer);
+    int size = sizeof(msg);
+    int result = send(tcp_sock, msg, size, 0);
+    printf("sent message quick\n");
+
+    if (debug == 1) {
+        printf("message for versions is: \n%s\n", msg);
+    }
+
     // this might return an error
-    int result = send(tcp_sock, buffer, size, 0);
+    printf("is send crashing?\n");
     if (result != 0) {
         printf("error lol");
     }

@@ -133,6 +133,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     if (send_message_udp(dsip, udp_sock, message, debug)) return 1;
 
     char reply_buffer[MESSAGE_SIZE];
+    printf("what the fuck is wrong \n");
     if (receive_msg_udp(dsip, udp_sock, reply_buffer, debug)) {
         printf("could not receive message");
         return 1;
@@ -350,17 +351,21 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
 
 // FIXME to implement
 int versions(struct sockaddr_in dsip, char* token, int tcp_sock, int debug) {
+     char msg[MESSAGE_SIZE];
+     sprintf(msg, "VRS %s", token);
+     printf("message before tcp: %s", msg);
+     int result = 0;
+     send_message_tcp(dsip, tcp_sock, msg, debug);
 
-     int result = send_message_tcp(dsip, tcp_sock, token, debug);
      if (result != 0) {
          printf("didn't send message");
          return 1;
      }
+     
      printf("here result send message: %d\n", result);
      printf("\n waiting to receive message from the server...\n");
-     char* msg = (char *)malloc(sizeof(char)* (MESSAGE_SIZE + 1));
-
-     receive_message_tcp(dsip, tcp_sock, msg, debug);
+     char* resulting_message;
+     receive_message_tcp(dsip, tcp_sock, resulting_message, debug);
      printf("%s\n", msg);
      return 0;
 }
