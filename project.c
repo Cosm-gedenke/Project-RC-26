@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/socket.h>
+#include <netdb.h>
 #include <arpa/inet.h>
 #include "app/app.h"
 
@@ -23,8 +24,15 @@ const char DEFAULT_USER_ADDRESS[INET_ADDRSTRLEN] = "127.0.0.1";
 int main(int argc, char **argv)
 {
     // DS server IP, emptied out
+    struct addrinfo* res = NULL;
     struct sockaddr_in dsip = {};
-    
+    int result = getaddrinfo("tejo.tecnico.ulisboa.pt", "59000", 0, &res);
+    dsip = *(struct sockaddr_in *)res->ai_addr;
+    if (result != 0) {
+        printf("server might be down or innacessible");
+        return 1;
+    }
+
     //params of optional param definition
     int DSIPdef = 0;
     int DSsockdef = 0;
@@ -66,13 +74,13 @@ int main(int argc, char **argv)
         }
     }
 
-    if (DSsockdef == 0) {
-        dsip.sin_port = htons(atoi(DEFAULT_DS_PORT));
-    }
+    // if (DSsockdef == 0) {
+    //     dsip.sin_port = htons(atoi(DEFAULT_DS_PORT));
+    // }
 
-    if (DSIPdef == 0) {
-        inet_pton(AF_INET, DEFAULT_DS_ADDRESS, &(dsip.sin_addr));
-    }
+    // if (DSIPdef == 0) {
+    //     inet_pton(AF_INET, DEFAULT_DS_ADDRESS, &(dsip.sin_addr));
+    // }
     
     if (USsockdef == 0) {
         fprintf(stderr, "%s: too few arguments\n please define a peerport at the very least\n\n", argv[0]);
@@ -83,7 +91,7 @@ int main(int argc, char **argv)
     char debug_dsip_sock[8];
     char debug_urip_sock[8];
 
-    inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
+    // inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
     sprintf(debug_dsip_sock ,"%d",ntohs(dsip.sin_port));
     sprintf(debug_urip_sock ,"%d",ntohs(urip.sin_port));
 
