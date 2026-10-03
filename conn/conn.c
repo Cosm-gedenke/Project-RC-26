@@ -83,11 +83,6 @@ int open_port_tcp(struct sockaddr_in urip, int debug) {
     }
 
     // only one socket for listening ONLY to the server over tcp
-    if (listen(sock, 1) < 0) {
-        printf(
-            "failed to listen on TCP socket, please restart or activate debug "
-            "mode");
-    }
 
     return sock;
 }
@@ -197,30 +192,23 @@ debug - int debug for debugging
 int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg, int debug) {
     
     if (connect(tcp_sock, (struct sockaddr*)&dsip, sizeof(dsip)) != 0){
-        printf("failed to connect to the Directory Server server");
+        printf("failed to connect to the Directory Server server %d", errno);
         return 1;
     }
     int size = sizeof(msg);
-    int result = send(tcp_sock, msg, size, 0);
-    printf("sent message quick\n");
-
+    //FIXME make this make sure all bytes are sent haha
+    int result = send(tcp_sock, msg, size+10, 0);
     if (debug == 1) {
-        printf("message for versions is: \n%s\n", msg);
+        printf("message for versions is: \n%s and size: %d ", msg, size);
     }
 
-    // this might return an error
-    printf("is send crashing?\n");
-    if (result != 0) {
-        printf("error lol");
-    }
     
     return 0;
 }
 
 int receive_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* message, int debug) {
-    char buffer[MESSAGE_SIZE + 1];
-    printf("bazinga\n");
     int i=0;
-    sprintf(message, "%s", buffer);
+    recv(tcp_sock, message, MESSAGE_SIZE,0);
+    printf("here is received buffer : %s\n", message);
     return 0;
 }

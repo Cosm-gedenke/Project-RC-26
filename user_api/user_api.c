@@ -353,7 +353,6 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
 int versions(struct sockaddr_in dsip, char* token, int tcp_sock, int debug) {
      char msg[MESSAGE_SIZE];
      sprintf(msg, "VRS %s", token);
-     printf("message before tcp: %s", msg);
      int result = 0;
      send_message_tcp(dsip, tcp_sock, msg, debug);
 
@@ -362,11 +361,8 @@ int versions(struct sockaddr_in dsip, char* token, int tcp_sock, int debug) {
          return 1;
      }
      
-     printf("here result send message: %d\n", result);
-     printf("\n waiting to receive message from the server...\n");
-     char* resulting_message;
-     receive_message_tcp(dsip, tcp_sock, resulting_message, debug);
-     printf("%s\n", msg);
+    char buffer[MESSAGE_SIZE + 1];
+    receive_message_tcp(dsip, tcp_sock, buffer, debug);
      return 0;
 }
 // FIXME to implement
