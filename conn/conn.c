@@ -1,4 +1,5 @@
 #include "conn.h"
+
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
@@ -23,9 +24,9 @@ int open_port_udp(int debug) {
 
     // sets up additional necessary informatin
     udp_address.sin_family = AF_INET;  // internet address family
-    udp_address.sin_addr.s_addr =
-        htonl(INADDR_ANY);  // attach to all interfaces, 0.0.0.0 FIXME might
-                            // need to change this, technically unsafe for a client.
+    udp_address.sin_addr.s_addr = htonl(
+        INADDR_ANY);  // attach to all interfaces, 0.0.0.0 FIXME might
+                      // need to change this, technically unsafe for a client.
     udp_address.sin_port = htons(atoi("2000"));
 
     if ((sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) < 0) {
@@ -56,7 +57,7 @@ keep in mind this does MUST be kept track of to be unbinded at the end
 
 struct sockaddr_in urip - the struct responsible for the user client server
 
-int debug- int debug for debugging 
+int debug- int debug for debugging
 */
 
 int open_port_tcp(struct sockaddr_in urip, int debug) {
@@ -189,26 +190,31 @@ msg - char pointer corresponding to the buffer to load the message into
 debug - int debug for debugging
 */
 
-int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg, int debug) {
-    
-    if (connect(tcp_sock, (struct sockaddr*)&dsip, sizeof(dsip)) != 0){
+int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
+                     int debug) {
+    if (connect(tcp_sock, (struct sockaddr*)&dsip, sizeof(dsip)) != 0) {
         printf("failed to connect to the Directory Server server %d", errno);
         return 1;
     }
-    int size = sizeof(msg);
-    //FIXME make this make sure all bytes are sent haha
-    int result = send(tcp_sock, msg, size+10, 0);
+    int size = strlen(msg);
+    printf("msg %s %d\n", msg, size);
+    // FIXME make this make sure all bytes are sent haha
+    int result = 0;
+
+    while (result != size) {
+        result += send(tcp_sock, msg + result, size, 0);
+        if (debug) printf("result %d\n", result);
+    }
     if (debug == 1) {
         printf("message for versions is: \n%s and size: %d ", msg, size);
     }
 
-    
     return 0;
 }
 
-int receive_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* message, int debug) {
-    int i=0;
-    recv(tcp_sock, message, MESSAGE_SIZE,0);
+int receive_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* message,
+                        int debug) {
+    recv(tcp_sock, message, MESSAGE_SIZE, 0);
     printf("here is received buffer : %s\n", message);
     return 0;
 }

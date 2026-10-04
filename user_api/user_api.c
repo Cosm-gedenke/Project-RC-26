@@ -351,19 +351,22 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
 
 // FIXME to implement
 int versions(struct sockaddr_in dsip, char* token, int tcp_sock, int debug) {
-     char msg[MESSAGE_SIZE];
-     sprintf(msg, "VRS %s", token);
-     int result = 0;
-     send_message_tcp(dsip, tcp_sock, msg, debug);
+    char msg[MESSAGE_SIZE];
+    sprintf(msg, "VRS %s\n\0", token);
 
-     if (result != 0) {
-         printf("didn't send message");
-         return 1;
-     }
-     
+    if (send_message_tcp(dsip, tcp_sock, msg, debug)) {
+        printf("didn't send message");
+        return 1;
+    }
+
     char buffer[MESSAGE_SIZE + 1];
-    receive_message_tcp(dsip, tcp_sock, buffer, debug);
-     return 0;
+    if (receive_message_tcp(dsip, tcp_sock, buffer, debug)) {
+        printf("didn't receive message");
+        return 1;
+    };
+
+    printf("message receibed is %s\n", buffer);
+    return 0;
 }
 // FIXME to implement
 int where(struct sockaddr_in dsip, char* input, int debug) { return 0; }
