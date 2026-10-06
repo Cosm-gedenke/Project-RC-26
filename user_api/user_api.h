@@ -12,11 +12,13 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
 int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
             char* password, int debug);
 // FIXME to implement
-int remove_file(struct sockaddr_in dsip, int udp_sock, char* token, char* uuid, char* password,  int debug);
+int remove_file(struct sockaddr_in dsip, int udp_sock, char* token, char* uuid,
+                char* password, int debug);
 // FIXME to implement
 int list(struct sockaddr_in dsip, int udp_sock, int debug);
 // FIXME to implement
-int versions(struct sockaddr_in dsip, char* token, int tcp_sock, int debug);
+int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
+             int debug);
 // FIXME to implement
 int where(struct sockaddr_in dsip, char* token, int debug);
 // FIXME to implement

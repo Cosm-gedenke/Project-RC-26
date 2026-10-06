@@ -67,9 +67,10 @@ int open_port_tcp(struct sockaddr_in urip, int debug) {
             "failed to open TCP socket on port: %d\n consider activating debug "
             "mode or switching ports",
             htons(urip.sin_port));
+        return -1;
     }
     urip.sin_family = AF_INET;
-    urip.sin_addr.s_addr = htonl(INADDR_ANY);
+    urip.sin_addr.s_addr = SOCK_STREAM;
 
     int opt = 1;
     // same applies here to the UDP comment on line 29
@@ -208,6 +209,7 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
     if (debug == 1) {
         printf("message for versions is: \n%s and size: %d ", msg, size);
     }
+    // close(tcp_sock);
 
     return 0;
 }
@@ -215,6 +217,6 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
 int receive_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* message,
                         int debug) {
     recv(tcp_sock, message, MESSAGE_SIZE, 0);
-    printf("here is received buffer : %s\n", message);
+    if (debug) printf("here is received buffer : %s\n", message);
     return 0;
 }

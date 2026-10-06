@@ -350,9 +350,16 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
 }
 
 // FIXME to implement
-int versions(struct sockaddr_in dsip, char* token, int tcp_sock, int debug) {
+int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
+             int debug) {
     char msg[MESSAGE_SIZE];
-    sprintf(msg, "VRS %s\n\0", token);
+    sprintf(msg, "VRS %s\n", token);
+
+    int tcp_sock;
+
+    if ((tcp_sock = open_port_tcp(urip, debug)) == -1) {
+        return -1;
+    }
 
     if (send_message_tcp(dsip, tcp_sock, msg, debug)) {
         printf("didn't send message");
@@ -360,12 +367,15 @@ int versions(struct sockaddr_in dsip, char* token, int tcp_sock, int debug) {
     }
 
     char buffer[MESSAGE_SIZE + 1];
+
     if (receive_message_tcp(dsip, tcp_sock, buffer, debug)) {
         printf("didn't receive message");
         return 1;
-    };
+    }
 
-    printf("message receibed is %s\n", buffer);
+    close(tcp_sock);
+
+    printf("message received is %s\n", buffer);
     return 0;
 }
 // FIXME to implement

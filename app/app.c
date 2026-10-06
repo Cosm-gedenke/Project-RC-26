@@ -26,9 +26,9 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
         exit(-1);
     }
 
-    if ((tcp_sock = open_port_tcp(urip, debug)) == -1) {
-        exit(-1);
-    }
+    // if ((tcp_sock = open_port_tcp(urip, debug)) == -1) {
+    //     exit(-1);
+    //   }
     // TODO for most commands check if user is logged in
     printf(
         " \ninput your command, your options are:\n login: logs your user "
@@ -138,7 +138,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             } else if (strcmp(token, "versions") == 0) {
                 token = strtok(NULL, " ");
-                versions(dsip, token, tcp_sock, debug);
+                versions(dsip, urip, token, debug);
                 break;
             }
 
