@@ -212,7 +212,7 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
         return 1;
     }
     int size = strlen(msg);
-    printf("msg %s %d\n", msg, size);
+    if (debug) printf("msg %s %d\n", msg, size);
     // FIXME make this make sure all bytes are sent haha
     int result = 0;
 

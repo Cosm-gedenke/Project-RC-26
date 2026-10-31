@@ -177,24 +177,25 @@ int invalid_filename(char* file) {
         char ch = *(file + i);
         if (isalnum(ch) || ch == '_' || ch == '-') continue;
         if (ch == '.') {
-            i++;
             break;
         }
         if (ch == '\0') return 1;
     }
     if (*(file + i) != '.') return 1;
+    i++;
     for (int j = i; j < 3 + i; j++) {
         if (!isalnum(*(file + j))) return 1;
     }
     return 0;
 }
 int invalid_label(char* label) {
-    int s = strlen(label);
-    if (s > 20) return 1;
-    while (label != label + s) {
+    int s = 0;
+    while (*label != '\0') {
         char ch = *label;
-        if (isalnum(ch) || ch == '-' || ch == '_') continue;
-        return 1;
+        if (s++ < 20 && (isalnum(ch) || ch == '-' || ch == '_')) {
+            label++;
+        } else
+            return 1;
     }
     return 0;
 }
@@ -241,6 +242,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
             "your input lacked that");
         return 1;
     }
+
     if (invalid_label(input)) {
         printf("Ivalid label\n");
         return 1;
@@ -248,6 +250,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     char msg[FILENAME_MAX];
     sprintf(msg, "PUB %s %s %s %lld %s", uuid, password, filename,
             file_info.st_size, input);
+    printf("here\n");
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
 

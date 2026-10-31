@@ -101,7 +101,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             else if (strcmp(token, "exit") == 0) {
                 if (debug == 1) {
-                    printf("exiting...");
+                    printf("exiting...\n");
                 }
                 if (user_logged_in) {
                     printf("please log out first\n");
@@ -113,6 +113,10 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
             }
 
             else if (strcmp(token, "publish") == 0) {
+                if (!user_logged_in) {
+                    printf("user should login first\n");
+                    break;
+                }
                 if (debug == 1) {
                     printf("publishing...");
                 }
@@ -142,7 +146,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                 break;
             }
 
-            printf("the command isn't implemented or recognized :(");
+            printf("the command isn't implemented or recognized :(\n");
             break;
         }
     }
