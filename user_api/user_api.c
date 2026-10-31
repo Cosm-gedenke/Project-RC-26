@@ -14,7 +14,7 @@
 #define WRP "wrong password\n"
 #define NLG "not logged in\n"
 #define UNR "not registered\n"
-
+#define MAX_FILENAME 24
 // TODO validation limits sao diferentes, rever
 //  TODO meter o print no is_error
 //  TODO verificar os prints, que teem de ser iguais ao enunciado
@@ -171,6 +171,33 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     printf("unexpected protocol message received");
     return 1;
 }
+int invalid_filename(char* file) {
+    int i;
+    for (i = 0; i < MAX_FILENAME; i++) {
+        char ch = *(file + i);
+        if (isalnum(ch) || ch == '_' || ch == '-') continue;
+        if (ch == '.') {
+            i++;
+            break;
+        }
+        if (ch == '\0') return 1;
+    }
+    if (*(file + i) != '.') return 1;
+    for (int j = i; j < 3 + i; j++) {
+        if (!isalnum(*(file + j))) return 1;
+    }
+    return 0;
+}
+int invalid_label(char* label) {
+    int s = strlen(label);
+    if (s > 20) return 1;
+    while (label != label + s) {
+        char ch = *label;
+        if (isalnum(ch) || ch == '-' || ch == '_') continue;
+        return 1;
+    }
+    return 0;
+}
 int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
             char* password, int debug) {
     char filename[FILENAME_MAX];
@@ -188,6 +215,10 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
             " now entered into publishing function, this is your respective "
             "filename input:\n {%s}\n",
             input);
+    }
+    if (invalid_filename(input)) {
+        printf("Invalid filename\n");
+        return 1;
     }
 
     if (access(input, F_OK)) {
@@ -210,7 +241,11 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
             "your input lacked that");
         return 1;
     }
-    char msg[FILENAME_MAX * 2];
+    if (invalid_label(input)) {
+        printf("Ivalid label\n");
+        return 1;
+    }
+    char msg[FILENAME_MAX];
     sprintf(msg, "PUB %s %s %s %lld %s", uuid, password, filename,
             file_info.st_size, input);
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
@@ -352,6 +387,12 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
 // FIXME to implement
 int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
              int debug) {
+    if (token == NULL) {
+        printf(
+            "versions function is as follows:\n versions filename\n, your "
+            "input lacked that\n");
+        return 1;
+    }
     char msg[MESSAGE_SIZE];
     sprintf(msg, "VRS %s\n", token);
 
@@ -366,16 +407,54 @@ int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
         return 1;
     }
 
-    char buffer[MESSAGE_SIZE + 1];
+    char* buffer = NULL;
 
-    if (receive_message_tcp(dsip, tcp_sock, buffer, debug)) {
+    if (receive_message_tcp(tcp_sock, &buffer, debug)) {
         printf("didn't receive message");
         return 1;
     }
-
     close(tcp_sock);
+    if (debug) printf("message received is %s\n", buffer);
 
-    printf("message received is %s\n", buffer);
+    char* reply = strtok(buffer, " ");
+    if (is_error(reply)) {
+        free(buffer);
+        return 1;
+    }
+
+    if (strcmp(reply, "RVR")) {
+        printf("wrong protocol message received");
+        free(buffer);
+        return 1;
+    }
+
+    reply = strtok(NULL, " ");
+    if (!strcmp(reply, "NOK")) {
+        printf("no peer is available for %s\n", token);
+        free(buffer);
+        return 0;
+    }
+    if (strcmp(reply, "OK")) {
+        printf("wrong protocol received\n");
+        free(buffer);
+        return 0;
+    }
+    printf("List of peers for %s\n", token);
+    while ((reply = strtok(NULL, " ")) != NULL) {
+        printf("UID %s ", reply);
+        printf("Fsize = %s ", reply = strtok(NULL, " "));
+        printf("Label %s ", reply = strtok(NULL, " "));
+        // FIXME can process time to be more beautiful
+        printf("Publication time %s ", reply = strtok(NULL, " "));
+        reply = strtok(NULL, " ");
+        if (strcmp(reply, "AVL"))
+            printf("Available\n");
+        else
+            printf("Not available\n");
+    }
+    printf("\n");
+
+    free(buffer);
     return 0;
 }
 // FIXME to implement

@@ -62,33 +62,46 @@ int debug- int debug for debugging
 
 int open_port_tcp(struct sockaddr_in urip, int debug) {
     int sock;
-    if ((sock = socket(PF_INET, SOCK_STREAM, IPPROTO_TCP)) < 0) {
+    if ((sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)) < 0) {
         printf(
             "failed to open TCP socket on port: %d\n consider activating debug "
             "mode or switching ports",
             htons(urip.sin_port));
         return -1;
     }
-    urip.sin_family = AF_INET;
-    urip.sin_addr.s_addr = SOCK_STREAM;
 
+    // 1. Allow immediate reuse of the port even if in TIME_WAIT
     int opt = 1;
-    // same applies here to the UDP comment on line 29
-    if (debug == 1) {
-        setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    if (setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
+        perror("setsockopt(SO_REUSEADDR) failed");
     }
+
+    // 2. Force an immediate abortive close (RST) upon close(), skipping
+    // TIME_WAIT entirely
+    struct linger sl = {
+        .l_onoff = 1,  // Enable linger
+        .l_linger = 0  // Timeout = 0 seconds (sends RST instead of standard
+                       // 4-way FIN handshake)
+    };
+    if (setsockopt(sock, SOL_SOCKET, SO_LINGER, &sl, sizeof(sl)) < 0) {
+        perror("setsockopt(SO_LINGER) failed");
+    }
+
+    // Ensure family is AF_INET
+    urip.sin_family = AF_INET;
+
+    // FIX: Do NOT assign SOCK_STREAM to sin_addr.s_addr.
+    // If you want to listen on all interfaces:
+    // urip.sin_addr.s_addr = htonl(INADDR_ANY);
 
     if (bind(sock, (struct sockaddr*)&urip, sizeof(urip)) < 0) {
-        printf(
-            " failed to bind to port %d over TCP, this shouldn't have happened",
-            htons(urip.sin_port));
+        printf("Failed to bind to port %u over TCP\n", ntohs(urip.sin_port));
+        close(sock);
+        return -1;
     }
-
-    // only one socket for listening ONLY to the server over tcp
 
     return sock;
 }
-
 /** sends an udp message to the Directory server
 
 dsip - Directory server sockaddr_in struct
@@ -153,6 +166,7 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
     int i = 0;
     int size;
     socklen_t slen = sizeof(dsip);
+
     while (i < 4) {
         i++;
         size = recvfrom(udp_sock, msg, 1024, 0, (struct sockaddr*)&dsip, &slen);
@@ -166,7 +180,7 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
             sleep(1);
             continue;
         }
-
+        // FIXME what if not input received
         // null terminate the received info
         msg[size] = '\0';
 
@@ -214,9 +228,56 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
     return 0;
 }
 
-int receive_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* message,
-                        int debug) {
-    recv(tcp_sock, message, MESSAGE_SIZE, 0);
-    if (debug) printf("here is received buffer : %s\n", message);
+int receive_message_tcp(int tcp_sock, char** message_out, int debug) {
+    size_t capacity = 64;
+    size_t total_received = 0;
+
+    char* buffer = malloc(capacity);
+    if (!buffer) return -1;
+
+    while (1) {
+        // Leave room for null terminator
+        if (total_received + 1 >= capacity) {
+            size_t new_capacity = capacity * 2;
+            char* tmp = realloc(buffer, new_capacity);
+            if (!tmp) {
+                free(buffer);
+                return -1;
+            }
+            buffer = tmp;
+            capacity = new_capacity;
+        }
+
+        // Read up to remaining allocated space (minus 1 for '\0')
+        ssize_t bytes_read = recv(tcp_sock, buffer + total_received,
+                                  capacity - total_received - 1, 0);
+        if (bytes_read < 0) {
+            free(buffer);
+            return -1;
+        }
+        if (bytes_read == 0) {
+            // Connection closed by peer
+            break;
+        }
+
+        size_t prev_len = total_received;
+        total_received += bytes_read;
+        buffer[total_received] = '\0';
+
+        // Check if newline was received in the newest chunk
+        char* newline_pos = memchr(buffer + prev_len, '\n', bytes_read);
+        if (newline_pos != NULL) {
+            *newline_pos = '\0';
+            break;
+        }
+    }
+
+    buffer[total_received] = '\0';
+
+    if (debug) {
+        printf("here is received buffer: %s\n", buffer);
+    }
+
+    *message_out = buffer;
     return 0;
 }
