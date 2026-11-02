@@ -213,11 +213,15 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
     }
     int size = strlen(msg);
     if (debug) printf("msg %s %d\n", msg, size);
-    // FIXME make this make sure all bytes are sent haha
     int result = 0;
-
+    //FIXME handle the error of -1, this will break the program lol
+    // specifically there are two errors not being handled here
+    // EAGAIN and EWOULDBLOCK, we would have to select the respectively
     while (result != size) {
-        result += send(tcp_sock, msg + result, size, 0);
+        result += send(tcp_sock, msg + result, size - result, 0);
+        if (result == -1) {
+            result = 0;
+        }
         if (debug) printf("result %d\n", result);
     }
     if (debug == 1) {
