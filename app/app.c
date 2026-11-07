@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/epoll.h>
+#include <unistd.h>
 
 #include "../conn/conn.h"
 #include "../user_api/user_api.h"
@@ -14,28 +16,37 @@ socket_addr the user client socketaddr information, currently only utilizes the
 port, however might be relevant if we want to run a peer-to-peer server
 eventually debug, it debugs, 1 debugs */
 
-// TODO temos de dar track se o utilizador esta logged in ou nao (para o exit)
 int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
     char input[LINE_MAX];
     int udp_sock, tcp_sock;
     int user_logged_in = 0;
     char password[PASSWORD_LEN + 1], uuid[UUID_LEN + 1];
 
+    struct epoll_event events[MAX_EVENTS];
+    int epoll_fd = epoll_create1(0);
+    if (epoll_fd == -1) {
+        fprintf(stderr, "failed to open an epoll");
+        exit(-1);
+    }
     // error message already done on the side of the function itself
     if ((udp_sock = open_port_udp(debug)) == -1) {
         exit(-1);
     }
 
-    if ((tcp_sock = open_port_tcp(urip, debug)) == -1) {
-        exit(-1);
-    }
+    // if ((tcp_sock = open_port_tcp(urip, debug)) == -1) {
+    //     exit(-1);
+    //   }
     // TODO for most commands check if user is logged in
+    printf(
+        " \ninput your command, your options are:\n login: logs your user "
+        "in with your UID\n unregister: removes your user from the "
+        "database\n logout: logs your "
+        "account out\n publish: publishes your resource\n remove: removes "
+        "the "
+        "user's published resource\n list: lists all available resources\n "
+        "versions: list the existing versions of resource\n exit: "
+        "exits the application\n");
     while (1) {
-        printf(
-            " \ninput your command, your options are:\n login: logs your user "
-            "in with your UID\n unregister: removes your user from the "
-            "database? I don't know how it's implemented.\n logout: logs your "
-            "account out\n exit: exits the application\n");
         fgets(input, sizeof(input), stdin);
         // removes trailing input \n
         input[strcspn(input, "\n")] = '\0';
@@ -71,6 +82,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
                 if (!unregister(dsip, udp_sock, uuid, password, debug)) {
                     user_logged_in = 0;
+
                     // FIXME possivelmente por password e user a zeros
                 }
                 break;
@@ -83,7 +95,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                 if (user_logged_in) {
                     if (!logout(dsip, udp_sock, uuid, password, debug)) {
                         user_logged_in = 0;
-                        // FIXME possivelmente por password e user a zeros
+                        uuid[0] = password[0] = '\0';
                     }
                 } else {
                     // nao sei como eh que isto pode ser uma reply do servidor
@@ -96,18 +108,53 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             else if (strcmp(token, "exit") == 0) {
                 if (debug == 1) {
-                    printf("exiting...");
+                    printf("exiting...\n");
                 }
                 if (user_logged_in) {
                     printf("please log out first\n");
                 } else {
                     // FIXME exit ports
+                    close(udp_sock);
                     exit_app(debug);
                 }
                 break;
             }
 
-            printf("the command isn't implemented or recognized :(");
+            else if (strcmp(token, "publish") == 0) {
+                if (!user_logged_in) {
+                    printf("user should login first\n");
+                    break;
+                }
+                if (debug == 1) {
+                    printf("publishing...");
+                }
+                token = strtok(NULL, " ");
+                publish(dsip, udp_sock, token, uuid, password, debug);
+                break;
+
+            } else if (strcmp(token, "remove") == 0) {
+                if (debug == 1) {
+                    printf("removing...");
+                }
+                token = strtok(NULL, " ");
+                remove_file(dsip, udp_sock, token, uuid, password, debug);
+                break;
+
+            } else if (strcmp(token, "list") == 0) {
+                if (debug == 1) {
+                    printf("removing...");
+                }
+
+                list(dsip, udp_sock, debug);
+                break;
+
+            } else if (strcmp(token, "versions") == 0) {
+                token = strtok(NULL, " ");
+                versions(dsip, urip, token, epoll_fd, events, debug);
+                break;
+            }
+
+            printf("the command isn't implemented or recognized :(\n");
             break;
         }
     }
