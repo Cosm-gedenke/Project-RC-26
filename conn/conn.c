@@ -235,7 +235,10 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg, int epoll
 
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
                 while (1) {
-                       //thread this eventually if required         
+                       //thread this eventually if required
+                       // we wait for events, keep in mind this works for single threaded tcp messages, not for multi-threaded ones, where the epoll must verify whether
+                       // an event is respectively of this epoll or not, it is also easier to have a thread that manages all the connections and decides on which one to
+                       // keep sending messages, sort of like a runtime 
                     if ( epoll_wait(epoll_fd,events, MAX_EVENTS, 300) == -1) {
                         printf("epoll messed up, restart the server, errno: %d", errno);
                         return 1;
