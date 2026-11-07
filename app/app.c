@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/epoll.h>
+#include <unistd.h>
 
 #include "../conn/conn.h"
 #include "../user_api/user_api.h"
@@ -14,13 +16,18 @@ socket_addr the user client socketaddr information, currently only utilizes the
 port, however might be relevant if we want to run a peer-to-peer server
 eventually debug, it debugs, 1 debugs */
 
-// TODO temos de dar track se o utilizador esta logged in ou nao (para o exit)
 int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
     char input[LINE_MAX];
     int udp_sock, tcp_sock;
     int user_logged_in = 0;
     char password[PASSWORD_LEN + 1], uuid[UUID_LEN + 1];
 
+    struct epoll_event events[MAX_EVENTS];
+    int epoll_fd = epoll_create1(0);
+    if (epoll_fd == -1) {
+        fprintf(stderr, "failed to open an epoll");
+        exit(-1);
+    }
     // error message already done on the side of the function itself
     if ((udp_sock = open_port_udp(debug)) == -1) {
         exit(-1);
@@ -107,6 +114,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                     printf("please log out first\n");
                 } else {
                     // FIXME exit ports
+                    close(udp_sock);
                     exit_app(debug);
                 }
                 break;
@@ -142,7 +150,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             } else if (strcmp(token, "versions") == 0) {
                 token = strtok(NULL, " ");
-                versions(dsip, urip, token, debug);
+                versions(dsip, urip, token, epoll_fd, events, debug);
                 break;
             }
 

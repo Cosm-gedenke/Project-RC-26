@@ -1,13 +1,16 @@
 #include "user_api.h"
 
 #include <arpa/inet.h>
+
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+
 #include <sys/socket.h>
 #include <sys/stat.h>
-#include <unistd.h>
+#include <sys/epoll.h>
 
 #include "../conn/conn.h"
 
@@ -133,7 +136,6 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     if (send_message_udp(dsip, udp_sock, message, debug)) return 1;
 
     char reply_buffer[MESSAGE_SIZE];
-    printf("what the fuck is wrong \n");
     if (receive_msg_udp(dsip, udp_sock, reply_buffer, debug)) {
         printf("could not receive message");
         return 1;
@@ -388,7 +390,7 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
 }
 
 // FIXME to implement
-int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
+int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token, int epoll_fd, struct epoll_event *events,
              int debug) {
     if (token == NULL) {
         printf(
@@ -401,21 +403,26 @@ int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
 
     int tcp_sock;
 
-    if ((tcp_sock = open_port_tcp(urip, debug)) == -1) {
+    if ((tcp_sock = open_port_tcp(urip, debug, epoll_fd)) == -1) {
         return -1;
     }
 
-    if (send_message_tcp(dsip, tcp_sock, msg, debug)) {
+    if (send_message_tcp(dsip, tcp_sock, msg,epoll_fd, events, debug)) {
         printf("didn't send message");
         return 1;
     }
 
     char* buffer = NULL;
 
-    if (receive_message_tcp(tcp_sock, &buffer, debug)) {
+    if (receive_message_tcp(tcp_sock, &buffer, debug, epoll_fd)) {
         printf("didn't receive message");
         return 1;
     }
+    // we remove the event from the epoll_ctl after it is needed.   
+    if (epoll_ctl(epoll_fd, EPOLL_CTL_DEL, tcp_sock, NULL) == -1) {
+        printf("the epoll failed to remove the socket, or it was already removed, which shouldn't have happened");
+    }
+
     close(tcp_sock);
     if (debug) printf("message received is %s\n", buffer);
 
