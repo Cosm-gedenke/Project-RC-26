@@ -17,7 +17,6 @@
 #define WRP "wrong password\n"
 #define NLG "not logged in\n"
 #define UNR "not registered\n"
-#define MAX_FILENAME 24
 // TODO validation limits sao diferentes, rever
 //  TODO meter o print no is_error
 //  TODO verificar os prints, que teem de ser iguais ao enunciado
@@ -173,6 +172,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     printf("unexpected protocol message received");
     return 1;
 }
+
 int invalid_filename(char* file) {
     int i;
     for (i = 0; i < MAX_FILENAME; i++) {
@@ -190,6 +190,7 @@ int invalid_filename(char* file) {
     }
     return 0;
 }
+
 int invalid_label(char* label) {
     int s = 0;
     while (*label != '\0') {
@@ -219,19 +220,27 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
             "filename input:\n {%s}\n",
             input);
     }
+    
     if (invalid_filename(input)) {
         printf("Invalid filename\n");
         return 1;
     }
+    
+    char path[FILENAME_MAX + 10];
 
-    if (access(input, F_OK)) {
+    // we hold all our files in path inside files, notably, this is relevant for
+    // protecting our server files
+    sprintf(path, "./files/%s", input);
+
+    if (access(path, F_OK)) {
         printf(" file not found in the local directory\n");
         return 1;
     }
+    
     struct stat file_info;
     strcpy(filename, input);
-
-    if (stat(filename, &file_info) != 0) {
+    
+    if (stat(path, &file_info) != 0) {
         printf("Error getting file size.");
         return 1;
     }
@@ -249,10 +258,14 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
         printf("Ivalid label\n");
         return 1;
     }
+
     char msg[FILENAME_MAX];
+    
     sprintf(msg, "PUB %s %s %s %lld %s", uuid, password, filename,
             file_info.st_size, input);
-    printf("here\n");
+
+    printf(msg);
+    
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
 
@@ -390,7 +403,7 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
 }
 
 // FIXME to implement
-int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token, int epoll_fd, struct epoll_event *events,
+int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
              int debug) {
     if (token == NULL) {
         printf(
@@ -403,24 +416,20 @@ int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token, int 
 
     int tcp_sock;
 
-    if ((tcp_sock = open_port_tcp(urip, debug, epoll_fd)) == -1) {
+    if ((tcp_sock = open_port_tcp(urip, debug)) == -1) {
         return -1;
     }
 
-    if (send_message_tcp(dsip, tcp_sock, msg,epoll_fd, events, debug)) {
+    if (send_message_tcp(dsip, tcp_sock, msg,debug)) {
         printf("didn't send message");
         return 1;
     }
 
     char* buffer = NULL;
 
-    if (receive_message_tcp(tcp_sock, &buffer, debug, epoll_fd)) {
+    if (receive_message_tcp(tcp_sock, &buffer, debug)) {
         printf("didn't receive message");
         return 1;
-    }
-    // we remove the event from the epoll_ctl after it is needed.   
-    if (epoll_ctl(epoll_fd, EPOLL_CTL_DEL, tcp_sock, NULL) == -1) {
-        printf("the epoll failed to remove the socket, or it was already removed, which shouldn't have happened");
     }
 
     close(tcp_sock);
