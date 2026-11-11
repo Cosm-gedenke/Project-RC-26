@@ -22,7 +22,8 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
     int udp_sock, tcp_sock;
     int user_logged_in = 0;
     char password[PASSWORD_LEN + 1], uuid[UUID_LEN + 1];
-    
+    // we only keep at most 10 peers, there is no specification on how many we need.
+    peer_list peer_list;     
     // error message already done on the side of the function itself
     if ((udp_sock = open_port_udp(debug)) == -1) {
         exit(-1);
@@ -43,8 +44,9 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
         "account out\n publish: publishes your resource\n remove: removes "
         "the "
         "user's published resource\n list: lists all available resources\n "
-        "versions: list the existing versions of resource\n exit: "
-        "exits the application\n");
+        "versions: list the existing versions of resource\n "
+        "where: you may see where a resource is available via filename and uuid\n"
+        "exit: exits the application\n");
     while (1) {
         fgets(input, sizeof(input), stdin);
         // removes trailing input \n
@@ -150,6 +152,15 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
             } else if (strcmp(token, "versions") == 0) {
                 token = strtok(NULL, " ");
                 versions(dsip, urip, token,  debug);
+                break;
+            } else if (strcmp(token, "where") == 0) {
+                token = strtok(NULL, " ");
+                where(dsip, udp_sock, token, &peer_list, debug);
+                break;
+
+            } else if (strcmp(token, "get") == 0) {
+                token = strtok(NULL, " ");
+                get(urip, &peer_list, token, debug);
                 break;
             }
 

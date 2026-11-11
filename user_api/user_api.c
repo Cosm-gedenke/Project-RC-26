@@ -3,6 +3,7 @@
 #include <arpa/inet.h>
 
 #include <ctype.h>
+#include <netinet/in.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,14 @@
 #define WRP "wrong password\n"
 #define NLG "not logged in\n"
 #define UNR "not registered\n"
+
+// typedef struct peer {
+//     char UID[UUID_LEN+1];
+//     char filename[FILENAME_MAX + 1];
+//     int availabity;
+//     struct sockaddr_in peerip;
+// }peer;
+
 // TODO validation limits sao diferentes, rever
 //  TODO meter o print no is_error
 //  TODO verificar os prints, que teem de ser iguais ao enunciado
@@ -394,7 +403,6 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
     printf("here are the published files\n");
     char* file = strtok(NULL, " ");
     do {
-        // FIXME talvez meter uma contagem
         printf("%s\n", file);
         file = strtok(NULL, " ");
     } while (file != NULL);
@@ -402,7 +410,6 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
     return 0;
 }
 
-// FIXME to implement
 int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
              int debug) {
     if (token == NULL) {
@@ -476,10 +483,111 @@ int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
     free(buffer);
     return 0;
 }
-// FIXME to implement
-int where(struct sockaddr_in dsip, char* input, int debug) { return 0; }
-// FIXME to implement
-int get(struct sockaddr_in dsip, char* input, int debug) { return 0; }
+
+int where(struct sockaddr_in dsip, int udp_sock, char* input, peer_list* peer_list,  int debug) {
+    // we are assuming it's own user does understand the UUID limitations
+    peer new_peer;
+    char uuid[15];
+    char filename[FILENAME_MAX + 1];
+
+    strcpy(filename,input);
+    input = strtok(NULL, " ");
+    strcpy(uuid, input);
+
+    char message[FILENAME_MAX + 30];
+    sprintf(message, "WHR %s %s", filename, uuid);
+    if (debug) {
+        printf("the message being sent is: %s", message);
+    }
+
+
+    if (send_message_udp(dsip, udp_sock, message, debug)) {
+        printf("failed to send tcp message");
+        return 1;
+    }
+    
+    char reply_buffer[MESSAGE_SIZE];
+    
+    if (receive_msg_udp(dsip,udp_sock, reply_buffer,debug)) {
+        printf("failed to receive tcp message, failing");
+        return 1;
+    }
+// store here a filename and it's respective peer port and ip.
+    printf("%s",reply_buffer);
+    char* token = strtok(reply_buffer, " ");
+
+    if (strncmp(token, "RWH",3)) {
+        printf("the server sent an invalid message.");
+    }
+    
+    token = strtok(NULL, " ");
+
+    if (strncmp(token, "OK",2)) {
+        printf("the user with that file is either not available");
+    }
+
+    token = strtok(NULL, " ");
+
+    if (!token) {
+        printf(" the message lacks IP");
+    }
+     
+    if (inet_pton(AF_INET, token, &(new_peer.peerip.sin_addr))) {
+        printf("failed to grab IP address of peer");
+    }
+
+    token = strtok(NULL, " ");
+
+    new_peer.peerip.sin_port = htons(atoi(token));
+    strcpy(new_peer.filename, filename);
+    new_peer.availabity = 1;
+
+    // FIXME we reboot the list once it hits 9 to avoid errors
+    // this is not efficient, I would change this to a linked list.
+    if (peer_list->count == 9) {
+        peer_list->count = 0;
+    }
+    
+    peer_list->list[peer_list->count++] = new_peer;
+
+    return 0;
+
+}
+    
+int get(struct sockaddr_in urip, peer_list* peer_list, char* input, int debug) {
+    char message[FILENAME_MAX + 30];
+    peer check_peer;
+    int check;
+
+    for (int i=0; i<peer_list->count; i++) {
+        check_peer = peer_list->list[i];
+        if ((!strcmp(check_peer.filename, input)) && check_peer.availabity == 1) {
+            check = 1;
+            break;
+        }
+    }
+    
+    if (!check) {
+        printf("there's no available peer to establish connection to");
+        return 1;
+    }
+    
+    sprintf(message, "GET %s", input);
+    
+    int sock = open_port_tcp(urip,debug);
+
+    if (send_message_tcp(check_peer.peerip,sock,message, debug)) {
+        printf("failed to send message to the peer...");
+        return 1;
+    }
+    char * buffer;
+    if (receive_message_tcp(sock, &buffer,debug)) {
+        printf("failed to received message from peer");
+        return 1;
+    }
+    printf("%s",buffer);
+    return 0;
+}
 // TODO make sure it works, in theory it doesn't currently due to login not
 // storing passwords
 /** unregisters user from the directory server
