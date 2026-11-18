@@ -23,7 +23,8 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
     int user_logged_in = 0;
     char password[PASSWORD_LEN + 1], uuid[UUID_LEN + 1];
     // we only keep at most 10 peers, there is no specification on how many we need.
-    peer_list peer_list;     
+    peer_list peer_list;
+    peer_list.count = 0;     
     // error message already done on the side of the function itself
     if ((udp_sock = open_port_udp(debug)) == -1) {
         exit(-1);

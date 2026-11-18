@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <errno.h>
 
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -531,25 +532,25 @@ int where(struct sockaddr_in dsip, int udp_sock, char* input, peer_list* peer_li
     if (!token) {
         printf(" the message lacks IP");
     }
-     
-    if (inet_pton(AF_INET, token, &(new_peer.peerip.sin_addr))) {
-        printf("failed to grab IP address of peer");
+    int result = inet_pton(AF_INET, token, &(new_peer.peerip.sin_addr));
+    if ( result != 1) {
+        printf("failed to grab IP address of peer, error: %d", result);
     }
 
     token = strtok(NULL, " ");
-
+    new_peer.peerip.sin_family = AF_INET;
     new_peer.peerip.sin_port = htons(atoi(token));
     strcpy(new_peer.filename, filename);
     new_peer.availabity = 1;
 
     // FIXME we reboot the list once it hits 9 to avoid errors
     // this is not efficient, I would change this to a linked list.
+
     if (peer_list->count == 9) {
         peer_list->count = 0;
     }
     
     peer_list->list[peer_list->count++] = new_peer;
-
     return 0;
 
 }
@@ -559,6 +560,7 @@ int get(struct sockaddr_in urip, peer_list* peer_list, char* input, int debug) {
     peer check_peer;
     int check;
 
+
     for (int i=0; i<peer_list->count; i++) {
         check_peer = peer_list->list[i];
         if ((!strcmp(check_peer.filename, input)) && check_peer.availabity == 1) {
@@ -566,6 +568,7 @@ int get(struct sockaddr_in urip, peer_list* peer_list, char* input, int debug) {
             break;
         }
     }
+
     
     if (!check) {
         printf("there's no available peer to establish connection to");
@@ -576,11 +579,14 @@ int get(struct sockaddr_in urip, peer_list* peer_list, char* input, int debug) {
     
     int sock = open_port_tcp(urip,debug);
 
+
     if (send_message_tcp(check_peer.peerip,sock,message, debug)) {
         printf("failed to send message to the peer...");
         return 1;
     }
     char * buffer;
+
+
     if (receive_message_tcp(sock, &buffer,debug)) {
         printf("failed to received message from peer");
         return 1;

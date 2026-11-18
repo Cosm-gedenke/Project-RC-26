@@ -234,7 +234,7 @@ debug - int debug for debugging
 int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,int debug) {
 
     if (connect(tcp_sock, (struct sockaddr*)&dsip, sizeof(dsip)) != 0) {
-        printf("failed to connect to the Directory Server server %d", errno);
+        printf("failed to connect to the Directory Server server %s", strerror(errno));
         return 1;
     }
 
@@ -259,7 +259,6 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,int debug)
     if (debug == 1) {
         printf("message for versions is: \n%s and size: %d ", msg, size);
     }
-    // close(tcp_sock);
 
     return 0;
 }
