@@ -149,7 +149,9 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
         printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
         printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
         printf(" now sending message, '%s' to the udp server...\n", msg);
+        fflush(NULL);
     }
+    
     ssize_t len = strlen(msg);
     int result = sendto(udp_sock, msg, len+1, 0,
                         (const struct sockaddr*)&dsip, sizeof(dsip));
@@ -233,10 +235,25 @@ debug - int debug for debugging
 
 int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,int debug) {
 
+    if (debug == 1) {
+        char debug_dsip_addr[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
+
+        printf(" current Directory server info:\n");
+        printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
+        printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
+        printf(" now sending message, '%s' to the tcp server...\n", msg);
+        fflush(NULL);
+    }
+    printf("breaking in connect?");
+    fflush(NULL);
     if (connect(tcp_sock, (struct sockaddr*)&dsip, sizeof(dsip)) != 0) {
         printf("failed to connect to the Directory Server server %s", strerror(errno));
+        fflush(NULL);
         return 1;
     }
+    printf("breaking after connect?");
+    fflush(NULL);
 
     int size = strlen(msg);
     if (debug) printf("msg %s %d\n", msg, size);
@@ -247,6 +264,7 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,int debug)
         if (sent == -1) {
 
             printf(" the socket error is wrong... it's fatal too!\n failed with errno: %d", errno);
+            fflush(NULL);
         
         }
         

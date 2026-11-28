@@ -579,13 +579,20 @@ int get(struct sockaddr_in urip, peer_list* peer_list, char* input, int debug) {
     
     int sock = open_port_tcp(urip,debug);
 
-
+    if (debug == 1) {
+        printf(" now sending message to establish P2P");
+        fflush(NULL);
+    }
     if (send_message_tcp(check_peer.peerip,sock,message, debug)) {
         printf("failed to send message to the peer...");
         return 1;
     }
     char * buffer;
 
+    if (debug == 1) {
+        printf(" now receiving response for P2P server");
+        fflush(NULL);
+    }
 
     if (receive_message_tcp(sock, &buffer,debug)) {
         printf("failed to received message from peer");
