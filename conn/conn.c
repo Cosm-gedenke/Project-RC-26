@@ -149,8 +149,8 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
     }
 
     ssize_t len = strlen(msg);
-    int result = sendto(udp_sock, msg, len + 1, 0,
-                        (const struct sockaddr*)&dsip, sizeof(dsip));
+    int result = sendto(udp_sock, msg, len, 0, (const struct sockaddr*)&dsip,
+                        sizeof(dsip));
     if (result == -1) {
         if (debug == 1) {
             printf("error: %d\n", errno);
@@ -158,8 +158,7 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
         printf("message failed to send, please try again later\n");
         return -1;
     }
-
-    if (result != MESSAGE_SIZE) {
+    if (result != len) {
         if (debug == 1) {
             printf(
                 "the message sent via UDP failed to be sent with the full "
@@ -322,6 +321,7 @@ int receive_message_tcp(int tcp_sock, char** message_out, int debug) {
             *newline_pos = '\0';
             break;
         }
+        // TODO have to put a limit in received message
     }
 
     buffer[total_received] = '\0';

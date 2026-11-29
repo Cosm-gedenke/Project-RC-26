@@ -272,7 +272,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     sprintf(msg, "PUB %s %s %s %lld %s\n", uuid, password, filename,
             file_info.st_size, input);
 
-    printf(msg);
+    if (debug) printf(msg);
 
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
@@ -411,6 +411,7 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
 static int _versions(struct sockaddr_in dsip, struct sockaddr_in urip,
                      char* filename, char** buffer, char** reply_out,
                      int debug) {
+    if (debug) printf("entered _versions\n");
     char msg[MESSAGE_SIZE];
     sprintf(msg, "VRS %s\n", filename);
 
@@ -456,7 +457,7 @@ static int _versions(struct sockaddr_in dsip, struct sockaddr_in urip,
         free(*buffer);
         return 1;
     }
-    reply = strtok(NULL, " ");
+    // reply = strtok(NULL, " ");
     *reply_out = reply;
     return 0;
 }
@@ -553,15 +554,19 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
         return 1;
     }
     char *buffer = NULL, *reply = NULL;
+    printf("here\n");
     if (_versions(dsip, urip, filename, &buffer, &reply, debug)) return 1;
     // select the first one available
-    char* peeruid[UID_MAX + 1];
+    char peeruid[UUID_LEN + 1];
     int found = 0;
+    printf("here\n");
+    // each entry is: UID Fsize label publication_time availability
     while ((reply = strtok(NULL, " ")) != NULL) {
-        sprintf(peeruid, reply);
+        snprintf(peeruid, sizeof(peeruid), "%s", reply);
         int t = 4;
-        while (t--) reply = strtok(NULL, " ");
-        if (strcmp(reply, "AVL")) {
+        while (t-- && reply != NULL) reply = strtok(NULL, " ");
+        if (reply == NULL) break;  // malformed / truncated entry
+        if (!strcmp(reply, "AVL")) {
             found = 1;
             break;
         }
@@ -599,9 +604,9 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
         printf("failed to received message from peer");
         return 1;
     }
-    printf("%s", buffer);
+    if (debug) printf("%s", buffer);
 
-    return 0;
+        return 0;
 }
 // TODO make sure it works, in theory it doesn't currently due to login not
 // storing passwords
