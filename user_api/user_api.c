@@ -408,17 +408,11 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
     printf("these are all of the published files\n");
     return 0;
 }
-
-int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
-             int debug) {
-    if (token == NULL) {
-        printf(
-            "versions function is as follows:\n versions filename\n, your "
-            "input lacked that\n");
-        return 1;
-    }
+static int _versions(struct sockaddr_in dsip, struct sockaddr_in urip,
+                     char* filename, char** buffer, char** reply_out,
+                     int debug) {
     char msg[MESSAGE_SIZE];
-    sprintf(msg, "VRS %s\n", token);
+    sprintf(msg, "VRS %s\n", filename);
 
     int tcp_sock;
 
@@ -431,40 +425,55 @@ int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
         return 1;
     }
 
-    char* buffer = NULL;
-
-    if (receive_message_tcp(tcp_sock, &buffer, debug)) {
+    if (receive_message_tcp(tcp_sock, buffer, debug)) {
         printf("didn't receive message");
         return 1;
     }
 
     close(tcp_sock);
-    if (debug) printf("message received is %s\n", buffer);
+    if (debug) printf("message received is %s\n", *buffer);
 
-    char* reply = strtok(buffer, " ");
+    char* reply = strtok(*buffer, " ");
     if (is_error(reply)) {
-        free(buffer);
+        free(*buffer);
         return 1;
     }
 
     if (strcmp(reply, "RVR")) {
         printf("wrong protocol message received");
-        free(buffer);
+        free(*buffer);
         return 1;
     }
 
     reply = strtok(NULL, " ");
     if (!strcmp(reply, "NOK")) {
-        printf("no peer is available for %s\n", token);
-        free(buffer);
-        return 0;
+        printf("no peer is available for %s\n", filename);
+        free(*buffer);
+        return 1;
     }
     if (strcmp(reply, "OK")) {
         printf("wrong protocol received\n");
-        free(buffer);
-        return 0;
+        free(*buffer);
+        return 1;
     }
-    printf("List of peers for %s\n", token);
+    reply = strtok(NULL, " ");
+    *reply_out = reply;
+    return 0;
+}
+
+int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* filename,
+             int debug) {
+    if (filename == NULL) {
+        printf(
+            "versions function is as follows:\n versions filename\n, your "
+            "input lacked that\n");
+        return 1;
+    }
+    char* buffer = NULL;
+    char* reply = NULL;
+    if (_versions(dsip, urip, filename, &buffer, &reply, debug)) return 1;
+
+    printf("List of peers for %s\n", filename);
     while ((reply = strtok(NULL, " ")) != NULL) {
         printf("UID %s ", reply);
         printf("Fsize = %s ", reply = strtok(NULL, " "));
@@ -478,30 +487,20 @@ int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* token,
             printf("Not available\n");
     }
     printf("\n");
-
     free(buffer);
     return 0;
 }
 
-int where(struct sockaddr_in dsip, int udp_sock, char* input,
-          peer_list* peer_list, int debug) {
-    // we are assuming it's own user does understand the UUID limitations
-    peer new_peer;
-    char uuid[15];
-    char filename[FILENAME_MAX + 1];
-
-    strcpy(filename, input);
-    input = strtok(NULL, " ");
-    strcpy(uuid, input);
-
+int where(struct sockaddr_in dsip, int udp_sock, char* filename, char* peeruid,
+          struct sockaddr_in* peerip, int debug) {
     char message[FILENAME_MAX + 30];
-    sprintf(message, "WHR %s %s\n", filename, uuid);
+    sprintf(message, "WHR %s %s\n", filename, peeruid);
     if (debug) {
         printf("the message being sent is: %s", message);
     }
 
     if (send_message_udp(dsip, udp_sock, message, debug)) {
-        printf("failed to send tcp message");
+        printf("failed to send udp message");
         return 1;
     }
 
@@ -512,89 +511,96 @@ int where(struct sockaddr_in dsip, int udp_sock, char* input,
         return 1;
     }
     // store here a filename and it's respective peer port and ip.
-    printf("%s", reply_buffer);
+    if (debug) printf("%s", reply_buffer);
     char* token = strtok(reply_buffer, " ");
 
     if (strncmp(token, "RWH", 3)) {
         printf("the server sent an invalid message.");
+        return 1;
     }
 
     token = strtok(NULL, " ");
 
     if (strncmp(token, "OK", 2)) {
-        printf("the user with that file is either not available");
+        printf("the user with that file is not available");
+        return 1;
     }
 
     token = strtok(NULL, " ");
 
     if (!token) {
         printf(" the message lacks IP");
+        return 1;
     }
-    int result = inet_pton(AF_INET, token, &(new_peer.peerip.sin_addr));
+    int result = inet_pton(AF_INET, token, &(peerip->sin_addr));
     if (result != 1) {
         printf("failed to grab IP address of peer, error: %d", result);
-    }
-
-    token = strtok(NULL, " ");
-    new_peer.peerip.sin_family = AF_INET;
-    new_peer.peerip.sin_port = htons(atoi(token));
-    strcpy(new_peer.filename, filename);
-    new_peer.availabity = 1;
-
-    // FIXME we reboot the list once it hits 9 to avoid errors
-    // this is not efficient, I would change this to a linked list.
-
-    if (peer_list->count == 9) {
-        peer_list->count = 0;
-    }
-
-    peer_list->list[peer_list->count++] = new_peer;
-    return 0;
-}
-
-int get(struct sockaddr_in urip, peer_list* peer_list, char* input, int debug) {
-    char message[FILENAME_MAX + 30];
-    peer check_peer;
-    int check;
-
-    for (int i = 0; i < peer_list->count; i++) {
-        check_peer = peer_list->list[i];
-        if ((!strcmp(check_peer.filename, input)) &&
-            check_peer.availabity == 1) {
-            check = 1;
-            break;
-        }
-    }
-
-    if (!check) {
-        printf("there's no available peer to establish connection to");
         return 1;
     }
 
-    sprintf(message, "GET %s\n", input);
+    token = strtok(NULL, " ");
+    peerip->sin_family = AF_INET;
+    peerip->sin_port = htons(atoi(token));
+    return 0;
+}
+
+int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
+        char* filename, int debug) {
+    if (filename == NULL) {
+        printf(
+            "versions function is as follows:\n versions filename\n, your "
+            "input lacked that\n");
+        return 1;
+    }
+    char *buffer = NULL, *reply = NULL;
+    if (_versions(dsip, urip, filename, &buffer, &reply, debug)) return 1;
+    // select the first one available
+    char* peeruid[UID_MAX + 1];
+    int found = 0;
+    while ((reply = strtok(NULL, " ")) != NULL) {
+        sprintf(peeruid, reply);
+        int t = 4;
+        while (t--) reply = strtok(NULL, " ");
+        if (strcmp(reply, "AVL")) {
+            found = 1;
+            break;
+        }
+    }
+    free(buffer);
+    if (!found) {
+        printf("no available peer for %s\n", filename);
+        return 1;
+    }
+    struct sockaddr_in peerip;
+    if (where(dsip, udp_sock, filename, peeruid, &peerip, debug)) return 1;
+
+    char message[FILENAME_MAX + 30];
+    sprintf(message, "GET %s\n", filename);
 
     int sock = open_port_tcp(urip, debug);
+    if (sock == -1) return 1;
 
     if (debug == 1) {
         printf(" now sending message to establish P2P");
         fflush(NULL);
     }
-    if (send_message_tcp(check_peer.peerip, sock, message, debug)) {
+    if (send_message_tcp(peerip, sock, message, debug)) {
         printf("failed to send message to the peer...");
+
         return 1;
     }
-    char* buffer;
 
     if (debug == 1) {
         printf(" now receiving response for P2P server");
         fflush(NULL);
     }
-
+    buffer = NULL;
     if (receive_message_tcp(sock, &buffer, debug)) {
         printf("failed to received message from peer");
         return 1;
     }
     printf("%s", buffer);
+
     return 0;
 }
 // TODO make sure it works, in theory it doesn't currently due to login not

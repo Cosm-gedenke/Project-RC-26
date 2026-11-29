@@ -1,15 +1,15 @@
 #include <arpa/inet.h>
 #include <limits.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#include <pthread.h>
 
 #include "../conn/conn.h"
-#include "../user_api/user_api.h"
 #include "../server/server.h"
+#include "../user_api/user_api.h"
 
 /** function that runs the user client, it takes in three inputs
 the directory server address information, including socket, through the
@@ -22,16 +22,12 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
     int udp_sock, tcp_sock;
     int user_logged_in = 0;
     char password[PASSWORD_LEN + 1], uuid[UUID_LEN + 1];
-    // we only keep at most 10 peers, there is no specification on how many we need.
-    peer_list peer_list;
-    peer_list.count = 0;     
     // error message already done on the side of the function itself
     if ((udp_sock = open_port_udp(debug)) == -1) {
         exit(-1);
     }
 
-    
-    //instantiate the server
+    // instantiate the server
     pthread_t manager_thread;
     pthread_create(&manager_thread, NULL, server, &urip);
     // if ((tcp_sock = open_port_tcp(urip, debug)) == -1) {
@@ -46,7 +42,6 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
         "the "
         "user's published resource\n list: lists all available resources\n "
         "versions: list the existing versions of resource\n "
-        "where: you may see where a resource is available via filename and uuid\n"
         "exit: exits the application\n");
     while (1) {
         fgets(input, sizeof(input), stdin);
@@ -152,16 +147,11 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             } else if (strcmp(token, "versions") == 0) {
                 token = strtok(NULL, " ");
-                versions(dsip, urip, token,  debug);
+                versions(dsip, urip, token, debug);
                 break;
-            } else if (strcmp(token, "where") == 0) {
-                token = strtok(NULL, " ");
-                where(dsip, udp_sock, token, &peer_list, debug);
-                break;
-
             } else if (strcmp(token, "get") == 0) {
                 token = strtok(NULL, " ");
-                get(urip, &peer_list, token, debug);
+                get(dsip, udp_sock, urip, token, debug);
                 break;
             }
 

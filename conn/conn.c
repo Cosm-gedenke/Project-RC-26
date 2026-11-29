@@ -9,11 +9,9 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-
 const int MESSAGE_SIZE = 2 * FILENAME_MAX;
 
 int bind_server_tcp(struct sockaddr_in urip) {
-
     int server_sock;
     if ((server_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)) < 0) {
         printf(
@@ -22,7 +20,7 @@ int bind_server_tcp(struct sockaddr_in urip) {
             htons(urip.sin_port));
         return -1;
     }
-    
+
     // we allow the immediate reuse of the port
     int opt = 1;
     setsockopt(server_sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
@@ -32,14 +30,14 @@ int bind_server_tcp(struct sockaddr_in urip) {
         close(server_sock);
         return -1;
     }
-    
+
     // we only accept 10 concurrent listens, we might allow more on the future
-    if (listen(server_sock, 10)< 0) {
+    if (listen(server_sock, 10) < 0) {
         printf("failed to listen to the socket");
     }
 
-    return 0;   
- }
+    return 0;
+}
 /** opens a port and binds to it for utilization by an app/client server
 keep in mind this does MUST be kept track of to be unbinded at the end
 
@@ -103,8 +101,8 @@ int open_port_tcp(struct sockaddr_in urip, int debug) {
         return -1;
     }
 
-    
-    // 1. Allow immediate reuse of the port even if in TIME_WAIT, TIME_WAIT respectively has to do with kernel not allowing you to reuse the socket.
+    // 1. Allow immediate reuse of the port even if in TIME_WAIT, TIME_WAIT
+    // respectively has to do with kernel not allowing you to reuse the socket.
     int opt = 1;
     if (setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
         perror("setsockopt(SO_REUSEADDR) failed");
@@ -123,8 +121,6 @@ int open_port_tcp(struct sockaddr_in urip, int debug) {
 
     // Ensure family is AF_INET
     urip.sin_family = AF_INET;
-
-
 
     return sock;
 }
@@ -151,9 +147,9 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
         printf(" now sending message, '%s' to the udp server...\n", msg);
         fflush(NULL);
     }
-    
+
     ssize_t len = strlen(msg);
-    int result = sendto(udp_sock, msg, len+1, 0,
+    int result = sendto(udp_sock, msg, len + 1, 0,
                         (const struct sockaddr*)&dsip, sizeof(dsip));
     if (result == -1) {
         if (debug == 1) {
@@ -233,8 +229,8 @@ msg - char pointer corresponding to the buffer to load the message into
 debug - int debug for debugging
 */
 
-int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,int debug) {
-
+int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
+                     int debug) {
     if (debug == 1) {
         char debug_dsip_addr[INET_ADDRSTRLEN];
         inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
@@ -248,7 +244,8 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,int debug)
     printf("breaking in connect?");
     fflush(NULL);
     if (connect(tcp_sock, (struct sockaddr*)&dsip, sizeof(dsip)) != 0) {
-        printf("failed to connect to the Directory Server server %s", strerror(errno));
+        printf("failed to connect to the Directory Server server %s",
+               strerror(errno));
         fflush(NULL);
         return 1;
     }
@@ -262,16 +259,18 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,int debug)
         ssize_t sent = send(tcp_sock, msg + result, size - result, 0);
 
         if (sent == -1) {
-
-            printf(" the socket error is wrong... it's fatal too!\n failed with errno: %d", errno);
+            printf(
+                " the socket error is wrong... it's fatal too!\n failed with "
+                "errno: %d",
+                errno);
             fflush(NULL);
-        
+
         }
-        
+
         else {
-        result += sent;
+            result += sent;
         }
-        
+
         if (debug) printf("result %d\n", result);
     }
     if (debug == 1) {
@@ -331,6 +330,7 @@ int receive_message_tcp(int tcp_sock, char** message_out, int debug) {
         printf("here is received buffer: %s\n", buffer);
     }
     *message_out = buffer;
+
     return 0;
 }
 
@@ -345,7 +345,7 @@ int receive_message_tcp_server(int tcp_sock, char** message_out, int debug) {
     // assume that the server isn't going to break anything, however
     // this won't happen for the case of a server getting information from
     // a server.
-    for ( int i= 0; i<100; i++) {
+    for (int i = 0; i < 100; i++) {
         // Leave room for null terminator
         if (total_received + 1 >= capacity) {
             size_t new_capacity = capacity * 2;
