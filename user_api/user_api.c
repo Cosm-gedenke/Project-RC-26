@@ -33,7 +33,17 @@ const char ERROR_CODE[] = "ERR";
 /** compares whether a message is an error or not
 returns the value corresponding to the number of letters different between the
 code and ERR*/
-int is_error(char* code) { return !strcmp(code, ERROR_CODE); }
+int is_error(char* code) {
+    if (code == NULL) {
+        printf("empty reply from the DS\n");
+        return 1;
+    }
+    if (!strcmp(code, ERROR_CODE)) {
+        printf("the DS rejected the request (ERR)\n");
+        return 1;
+    }
+    return 0;
+}
 
 /** checks whether the password is valid and returns different values depending
 on whether the password is valid or not
@@ -411,87 +421,142 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
     printf("these are all of the published files\n");
     return 0;
 }
-static int _versions(struct sockaddr_in dsip, struct sockaddr_in urip,
-                     char* filename, char** buffer, char** reply_out,
-                     int debug) {
-    if (debug) printf("entered _versions\n");
+/** checks that a string is made only of digits and is not empty
+
+returns 1 if it is a valid number, 0 otherwise */
+static int is_number(const char* s) {
+    if (*s == '\0') return 0;
+    for (; *s != '\0'; s++)
+        if (!isdigit((unsigned char)*s)) return 0;
+    return 1;
+}
+
+/** asks the DS (over TCP) for the versions of filename and parses the reply
+into the out array
+
+The reply is "RVR status [UID Fsize label publication_time availability]*".
+The received text is parsed and freed here, so the caller only deals with the
+array, which it owns (usually on the stack).
+
+dsip - Directory Server address
+urip - user address (only used by open_port_tcp for error messages)
+filename - the resource to ask about
+out - array to store the versions in
+max - size of out; extra entries sent by the DS are ignored
+debug - int for debugging
+
+returns the number of versions stored (0 if the DS replied NOK),
+or -1 on any error (already reported to the user) */
+static int fetch_versions(struct sockaddr_in dsip, struct sockaddr_in urip,
+                          char* filename, version* out, int max, int debug) {
     char msg[MESSAGE_SIZE];
-    sprintf(msg, "VRS %s\n", filename);
+    snprintf(msg, sizeof(msg), "VRS %s\n", filename);
 
-    int tcp_sock;
+    int tcp_sock = open_port_tcp(urip, debug);
+    if (tcp_sock == -1) return -1;
 
-    if ((tcp_sock = open_port_tcp(urip, debug)) == -1) {
+    char* buffer = NULL;
+    if (send_message_tcp(dsip, tcp_sock, msg, debug) ||
+        receive_message_tcp(tcp_sock, &buffer, debug)) {
+        close(tcp_sock);
+        return -1;
+    }
+    close(tcp_sock);
+    if (debug) printf("message received is %s\n", buffer);
+
+    // own strtok_r state: nothing outside this function depends on it
+    char* save = NULL;
+    char* code = strtok_r(buffer, " ", &save);
+
+    if (is_error(code)) {
+        free(buffer);
+        return -1;
+    }
+    char* status = strtok_r(NULL, " ", &save);
+
+    if (strcmp(code, "RVR") || status == NULL) {
+        printf("unexpected reply from the DS\n");
+        free(buffer);
+        return -1;
+    }
+    if (!strcmp(status, "NOK")) {
+        free(buffer);
+        return 0;
+    }
+
+    if (strcmp(status, "OK")) {
+        printf("unexpected status from the DS: %s\n", status);
+        free(buffer);
         return -1;
     }
 
-    if (send_message_tcp(dsip, tcp_sock, msg, debug)) {
-        printf("didn't send message");
-        return 1;
+    int n = 0;
+    char* uid;
+    while ((uid = strtok_r(NULL, " ", &save)) != NULL) {
+        char* fsize = strtok_r(NULL, " ", &save);
+        char* label = strtok_r(NULL, " ", &save);
+        char* time = strtok_r(NULL, " ", &save);
+        char* avail = strtok_r(NULL, " ", &save);
+
+        // every entry must have all 5 fields, each in the expected format
+        if (avail == NULL || check_uuid(uid) || !is_number(fsize) ||
+            strlen(fsize) > 8 || atol(fsize) > MAX_FILE_SIZE ||
+            strlen(label) > MAX_LABEL || strlen(time) != TIME_LEN ||
+            (strcmp(avail, "AVL") && strcmp(avail, "NAV"))) {
+            printf("malformed version entry in the DS reply\n");
+            free(buffer);
+            return -1;
+        }
+
+        if (n == max) {
+            if (debug)
+                printf("more than %d versions, ignoring the rest\n", max);
+            break;
+        }
+        version* v = &out[n++];
+        snprintf(v->uid, sizeof(v->uid), "%s", uid);
+        v->fsize = atol(fsize);
+        snprintf(v->label, sizeof(v->label), "%s", label);
+        snprintf(v->time, sizeof(v->time), "%s", time);
+        v->available = !strcmp(avail, "AVL");
     }
 
-    if (receive_message_tcp(tcp_sock, buffer, debug)) {
-        printf("didn't receive message");
-        return 1;
-    }
-
-    close(tcp_sock);
-    if (debug) printf("message received is %s\n", *buffer);
-
-    char* reply = strtok(*buffer, " ");
-    if (is_error(reply)) {
-        free(*buffer);
-        return 1;
-    }
-
-    if (strcmp(reply, "RVR")) {
-        printf("wrong protocol message received");
-        free(*buffer);
-        return 1;
-    }
-
-    reply = strtok(NULL, " ");
-    if (!strcmp(reply, "NOK")) {
-        printf("no peer is available for %s\n", filename);
-        free(*buffer);
-        return 1;
-    }
-    if (strcmp(reply, "OK")) {
-        printf("wrong protocol received\n");
-        free(*buffer);
-        return 1;
-    }
-    // reply = strtok(NULL, " ");
-    *reply_out = reply;
-    return 0;
+    free(buffer);
+    return n;
 }
 
+/** versions command: lists every user publishing filename, with the size,
+label, publication time and availability of their version */
 int versions(struct sockaddr_in dsip, struct sockaddr_in urip, char* filename,
              int debug) {
     if (filename == NULL) {
-        printf(
-            "versions function is as follows:\n versions filename\n, your "
-            "input lacked that\n");
+        printf("usage: versions filename\n");
         return 1;
     }
-    char* buffer = NULL;
-    char* reply = NULL;
-    if (_versions(dsip, urip, filename, &buffer, &reply, debug)) return 1;
-
-    printf("List of peers for %s\n", filename);
-    while ((reply = strtok(NULL, " ")) != NULL) {
-        printf("UID %s ", reply);
-        printf("Fsize = %s ", reply = strtok(NULL, " "));
-        printf("Label %s ", reply = strtok(NULL, " "));
-        // FIXME can process time to be more beautiful
-        printf("Publication time %s ", reply = strtok(NULL, " "));
-        reply = strtok(NULL, " ");
-        if (strcmp(reply, "AVL"))
-            printf("Available\n");
-        else
-            printf("Not available\n");
+    if (invalid_filename(filename)) {
+        printf("Invalid filename\n");
+        return 1;
     }
-    printf("\n");
-    free(buffer);
+
+    version list[MAX_VERSIONS];
+    int n = fetch_versions(dsip, urip, filename, list, MAX_VERSIONS, debug);
+    if (n < 0) return 1;
+    if (n == 0) {
+        printf("no versions of %s are published\n", filename);
+        return 0;
+    }
+
+    printf("versions of %s:\n", filename);
+    printf("  %-6s  %10s  %-20s  %-19s  %s\n", "UID", "size (B)", "label",
+           "published", "status");
+    for (int i = 0; i < n; i++) {
+        // publication_time is YYYYMMDD-HHMMSS, shown as YYYY-MM-DD HH:MM:SS
+        const char* t = list[i].time;
+        printf("  %-6s  %10ld  %-20s  %.4s-%.2s-%.2s %.2s:%.2s:%.2s  %s\n",
+               list[i].uid, list[i].fsize, list[i].label, t, t + 4, t + 6,
+               t + 9, t + 11, t + 13,
+               list[i].available ? "available" : "not available");
+    }
     return 0;
 }
 
@@ -502,43 +567,42 @@ int where(struct sockaddr_in dsip, int udp_sock, char* filename, char* peeruid,
     if (debug) {
         printf("the message being sent is: %s", message);
     }
-
-    if (send_message_udp(dsip, udp_sock, message, debug)) {
-        printf("failed to send udp message");
-        return 1;
-    }
-
     char reply_buffer[MESSAGE_SIZE];
 
-    if (receive_msg_udp(dsip, udp_sock, reply_buffer, debug)) {
-        printf("failed to receive tcp message, failing");
+    if (send_message_udp(dsip, udp_sock, message, debug) ||
+        receive_msg_udp(dsip, udp_sock, reply_buffer, debug)) {
         return 1;
     }
     // store here a filename and it's respective peer port and ip.
     if (debug) printf("%s", reply_buffer);
     char* token = strtok(reply_buffer, " ");
+    if (is_error(token)) return 1;
 
     if (strncmp(token, "RWH", 3)) {
-        printf("the server sent an invalid message.");
+        printf("the server sent an invalid message\n");
         return 1;
     }
 
     token = strtok(NULL, " ");
 
+    if (!strncmp(token, "NOK", 2)) {
+        printf("user %s is no longer available for %s\n", peeruid, filename);
+        return 1;
+    }
     if (strncmp(token, "OK", 2)) {
-        printf("the user with that file is not available");
+        printf("Ivalid status received.");
         return 1;
     }
 
     token = strtok(NULL, " ");
 
     if (!token) {
-        printf(" the message lacks IP");
+        printf("the message lacks IP\n");
         return 1;
     }
     int result = inet_pton(AF_INET, token, &(peerip->sin_addr));
     if (result != 1) {
-        printf("failed to grab IP address of peer, error: %d", result);
+        printf("invalid peer IP address in reply\n");
         return 1;
     }
 
@@ -551,9 +615,7 @@ int where(struct sockaddr_in dsip, int udp_sock, char* filename, char* peeruid,
 int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
         char* filename, int debug) {
     if (filename == NULL) {
-        printf(
-            "versions function is as follows:\n versions filename\n, your "
-            "input lacked that\n");
+        printf("usage: get filename\n");
         return 1;
     }
     // the filename becomes a local path, so it must be strictly valid
@@ -561,31 +623,26 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
         printf("Invalid filename\n");
         return 1;
     }
-    char *buffer = NULL, *reply = NULL;
-    if (_versions(dsip, urip, filename, &buffer, &reply, debug)) return 1;
-    // select the first one available
-    char peeruid[UUID_LEN + 1];
+
+    version list[MAX_VERSIONS];
+    int n = fetch_versions(dsip, urip, filename, list, MAX_VERSIONS, debug);
+    if (n < 0) return 1;
+
+    // try the available peers in order; WHR rechecks that the peer is still
+    // online, so if it went away since the VRS we move on to the next one
+    struct sockaddr_in peerip;
     int found = 0;
-    // each entry is: UID Fsize label publication_time availability
-    while ((reply = strtok(NULL, " ")) != NULL) {
-        snprintf(peeruid, sizeof(peeruid), "%s", reply);
-        int t = 4;
-        while (t-- && reply != NULL) reply = strtok(NULL, " ");
-        if (reply == NULL) break;  // malformed / truncated entry
-        if (!strcmp(reply, "AVL")) {
-            found = 1;
-            break;
-        }
+    for (int i = 0; i < n && !found; i++) {
+        if (!list[i].available) continue;
+        if (debug) printf("trying peer %s\n", list[i].uid);
+        found = !where(dsip, udp_sock, filename, list[i].uid, &peerip, debug);
     }
-    free(buffer);
     if (!found) {
         printf("no available peer for %s\n", filename);
         return 1;
     }
-    struct sockaddr_in peerip;
-    if (where(dsip, udp_sock, filename, peeruid, &peerip, debug)) return 1;
 
-    char message[FILENAME_MAX + 30];
+    char message[MAX_FILENAME + 30];
     sprintf(message, "GET %s\n", filename);
 
     int sock = open_port_tcp(urip, debug);
@@ -597,7 +654,7 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
     }
     if (send_message_tcp(peerip, sock, message, debug)) {
         printf("failed to send message to the peer...");
-
+        close(sock);
         return 1;
     }
 
@@ -615,6 +672,7 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
 
 returns 0 on success, -1 on error or if the connection closed early */
 static int read_exact(int sock, char* buf, size_t n) {
+    // TODO maybe put this in conn.c
     size_t total = 0;
     while (total < n) {
         ssize_t r = read(sock, buf + total, n - total);
@@ -638,6 +696,7 @@ Fsize bytes arrived, so a failed transfer never leaves a truncated file.
 
 returns 0 if the file was received and stored, 1 otherwise */
 int receive_file_tcp(int sock, char* filename, int debug) {
+    // TODO maybe put this in conn.c
     // the longest valid header is "RGT OK 10000000 " (16 chars)
     char header[32];
     size_t len = 0;
@@ -659,8 +718,8 @@ int receive_file_tcp(int sock, char* filename, int debug) {
     char code[4], status[4];
     long fsize;
     char end;
-    if (sscanf(header, "%3s %3s", code, status) == 2 &&
-        !strcmp(code, "RGT") && !strcmp(status, "NOK")) {
+    if (sscanf(header, "%3s %3s", code, status) == 2 && !strcmp(code, "RGT") &&
+        !strcmp(status, "NOK")) {
         printf("the peer does not have %s available\n", filename);
         return 1;
     }
@@ -695,8 +754,8 @@ int receive_file_tcp(int sock, char* filename, int debug) {
     char chunk[4096];
     long remaining = fsize;
     while (remaining > 0) {
-        size_t n = remaining < (long)sizeof(chunk) ? (size_t)remaining
-                                                    : sizeof(chunk);
+        size_t n =
+            remaining < (long)sizeof(chunk) ? (size_t)remaining : sizeof(chunk);
         if (read_exact(sock, chunk, n) || fwrite(chunk, 1, n, fp) != n) {
             printf("transfer of %s failed after %ld of %ld bytes\n", filename,
                    fsize - remaining, fsize);

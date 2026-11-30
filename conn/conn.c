@@ -137,6 +137,7 @@ debug - debug int value
 returns -1 in case it fails, 0 otherwise */
 int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
                      int debug) {
+    // should print failure in non debug mode
     if (debug == 1) {
         char debug_dsip_addr[INET_ADDRSTRLEN];
         inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
@@ -230,6 +231,8 @@ debug - int debug for debugging
 
 int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
                      int debug) {
+    // deve imprimir isto em nao debug mode printf("could not send the request
+    // to the DS\n");
     if (debug == 1) {
         char debug_dsip_addr[INET_ADDRSTRLEN];
         inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
@@ -240,16 +243,11 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
         printf(" now sending message, '%s' to the tcp server...\n", msg);
         fflush(NULL);
     }
-    printf("breaking in connect?");
-    fflush(NULL);
     if (connect(tcp_sock, (struct sockaddr*)&dsip, sizeof(dsip)) != 0) {
-        printf("failed to connect to the Directory Server server %s",
-               strerror(errno));
+        printf("failed to connect: %s\n", strerror(errno));
         fflush(NULL);
         return 1;
     }
-    printf("breaking after connect?");
-    fflush(NULL);
 
     int size = strlen(msg);
     if (debug) printf("msg %s %d\n", msg, size);
@@ -280,6 +278,8 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
 }
 
 int receive_message_tcp(int tcp_sock, char** message_out, int debug) {
+    // sould print this printf("could not receive the reply from the DS\n"); in
+    // non debug mode
     size_t capacity = 64;
     size_t total_received = 0;
 
