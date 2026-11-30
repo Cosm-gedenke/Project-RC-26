@@ -189,13 +189,16 @@ int invalid_filename(char* file) {
         if (ch == '.') {
             break;
         }
-        if (ch == '\0') return 1;
+        return 1;  // '\0' before the dot, '/', or any other character
     }
     if (*(file + i) != '.') return 1;
+    if (i == 0) return 1;  // empty base name
     i++;
     for (int j = i; j < 3 + i; j++) {
         if (!isalnum(*(file + j))) return 1;
     }
+    // nothing may follow the 3-letter extension, and max 24 chars in total
+    if (*(file + i + 3) != '\0' || i + 3 > MAX_FILENAME) return 1;
     return 0;
 }
 
@@ -553,13 +556,16 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
             "input lacked that\n");
         return 1;
     }
+    // the filename becomes a local path, so it must be strictly valid
+    if (invalid_filename(filename)) {
+        printf("Invalid filename\n");
+        return 1;
+    }
     char *buffer = NULL, *reply = NULL;
-    printf("here\n");
     if (_versions(dsip, urip, filename, &buffer, &reply, debug)) return 1;
     // select the first one available
     char peeruid[UUID_LEN + 1];
     int found = 0;
-    printf("here\n");
     // each entry is: UID Fsize label publication_time availability
     while ((reply = strtok(NULL, " ")) != NULL) {
         snprintf(peeruid, sizeof(peeruid), "%s", reply);
@@ -599,14 +605,123 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
         printf(" now receiving response for P2P server");
         fflush(NULL);
     }
-    buffer = NULL;
-    if (receive_message_tcp(sock, &buffer, debug)) {
-        printf("failed to received message from peer");
+    // the requesting side closes the connection once the reply is read
+    int result = receive_file_tcp(sock, filename, debug);
+    close(sock);
+    return result;
+}
+
+/** reads exactly n bytes from sock into buf, retrying on short reads
+
+returns 0 on success, -1 on error or if the connection closed early */
+static int read_exact(int sock, char* buf, size_t n) {
+    size_t total = 0;
+    while (total < n) {
+        ssize_t r = read(sock, buf + total, n - total);
+        if (r < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        if (r == 0) return -1;  // peer closed before sending everything
+        total += r;
+    }
+    return 0;
+}
+
+/** reads a GET reply (RGT status [Fsize Fdata]) from sock and stores the file
+contents in ./files/filename
+
+The header is read byte by byte, because Fdata follows Fsize directly and is
+binary (it may contain '\n'), so a line-based reader cannot be used. The data
+is written to a temporary file and only renamed to the final name once all
+Fsize bytes arrived, so a failed transfer never leaves a truncated file.
+
+returns 0 if the file was received and stored, 1 otherwise */
+int receive_file_tcp(int sock, char* filename, int debug) {
+    // the longest valid header is "RGT OK 10000000 " (16 chars)
+    char header[32];
+    size_t len = 0;
+    int spaces = 0;
+
+    // read until the space after Fsize, or a '\n' ending a short reply
+    while (len < sizeof(header) - 1) {
+        if (read_exact(sock, header + len, 1)) {
+            printf("connection to peer lost while reading the reply\n");
+            return 1;
+        }
+        char ch = header[len++];
+        if (ch == '\n') break;
+        if (ch == ' ' && ++spaces == 3) break;
+    }
+    header[len] = '\0';
+    if (debug) printf("GET reply header: {%s}\n", header);
+
+    char code[4], status[4];
+    long fsize;
+    char end;
+    if (sscanf(header, "%3s %3s", code, status) == 2 &&
+        !strcmp(code, "RGT") && !strcmp(status, "NOK")) {
+        printf("the peer does not have %s available\n", filename);
         return 1;
     }
-    if (debug) printf("%s", buffer);
+    if (!strncmp(header, "ERR", 3)) {
+        printf("the peer rejected the request (ERR)\n");
+        return 1;
+    }
+    // expect exactly "RGT OK <Fsize> "
+    if (spaces != 3 ||
+        sscanf(header, "%3s %3s %ld%c", code, status, &fsize, &end) != 4 ||
+        strcmp(code, "RGT") || strcmp(status, "OK") || end != ' ' ||
+        fsize < 0 || fsize > MAX_FILE_SIZE) {
+        printf("unexpected reply from peer, transfer aborted\n");
+        return 1;
+    }
 
-        return 0;
+    // received files go to the same folder we publish/serve from
+    if (mkdir("./files", 0755) && errno != EEXIST) {
+        printf("could not create the ./files directory\n");
+        return 1;
+    }
+    char path[FILENAME_MAX + 10], tmp_path[FILENAME_MAX + 20];
+    snprintf(path, sizeof(path), "./files/%s", filename);
+    snprintf(tmp_path, sizeof(tmp_path), "./files/.%s.part", filename);
+
+    FILE* fp = fopen(tmp_path, "wb");
+    if (fp == NULL) {
+        printf("could not create %s\n", path);
+        return 1;
+    }
+
+    char chunk[4096];
+    long remaining = fsize;
+    while (remaining > 0) {
+        size_t n = remaining < (long)sizeof(chunk) ? (size_t)remaining
+                                                    : sizeof(chunk);
+        if (read_exact(sock, chunk, n) || fwrite(chunk, 1, n, fp) != n) {
+            printf("transfer of %s failed after %ld of %ld bytes\n", filename,
+                   fsize - remaining, fsize);
+            fclose(fp);
+            remove(tmp_path);
+            return 1;
+        }
+        remaining -= n;
+    }
+
+    if (fclose(fp) != 0 || rename(tmp_path, path) != 0) {
+        printf("could not save %s\n", path);
+        remove(tmp_path);
+        return 1;
+    }
+
+    // the message should end with '\n'; the data itself is already complete
+    char last;
+    if (read_exact(sock, &last, 1) || last != '\n') {
+        if (debug) printf("warning: reply did not end with '\\n'\n");
+    }
+
+    printf("file %s received successfully (%ld bytes), stored in %s\n",
+           filename, fsize, path);
+    return 0;
 }
 // TODO make sure it works, in theory it doesn't currently due to login not
 // storing passwords
