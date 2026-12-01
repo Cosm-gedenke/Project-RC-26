@@ -34,8 +34,6 @@ int main(int argc, char **argv)
     }
 
     //params of optional param definition
-    int DSIPdef = 0;
-    int DSsockdef = 0;
     int USsockdef = 0;
     int debug = 0;
     // user IP, emptied out
@@ -51,13 +49,11 @@ int main(int argc, char **argv)
         //parses DS server IP
         case 'n':
             inet_pton(AF_INET, optarg, &(dsip.sin_addr));
-            DSIPdef = 1;
             break;
             
         // parses DS server port
         case 'p':
             dsip.sin_port = htons(atoi(optarg));
-            DSsockdef = 1;
             break;
             
         // parses the ip port of your server
@@ -74,13 +70,6 @@ int main(int argc, char **argv)
         }
     }
 
-    // if (DSsockdef == 0) {
-    //     dsip.sin_port = htons(atoi(DEFAULT_DS_PORT));
-    // }
-
-    // if (DSIPdef == 0) {
-    //     inet_pton(AF_INET, DEFAULT_DS_ADDRESS, &(dsip.sin_addr));
-    // }
     
     if (USsockdef == 0) {
         fprintf(stderr, "%s: too few arguments\n please define a peerport at the very least\n\n", argv[0]);
