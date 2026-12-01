@@ -42,7 +42,9 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
         "the "
         "user's published resource\n list: lists all available resources\n "
         "versions: list the existing versions of resource\n "
-        "exit: exits the application\n");
+        "exit: exits the application\n"
+        "get: gets the file specified as the only parameter\n"
+    );
     while (1) {
         fgets(input, sizeof(input), stdin);
         // removes trailing input \n
