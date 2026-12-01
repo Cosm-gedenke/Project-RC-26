@@ -2,7 +2,6 @@
 
 #include <arpa/inet.h>
 #include <ctype.h>
-#include <errno.h>
 #include <netinet/in.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +9,6 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
-// #include <sys/epoll.h>
 
 #include "../conn/conn.h"
 
@@ -25,8 +23,6 @@
 //     struct sockaddr_in peerip;
 // }peer;
 
-// TODO validation limits sao diferentes, rever
-//  TODO meter o print no is_error
 //  TODO verificar os prints, que teem de ser iguais ao enunciado
 
 const char ERROR_CODE[] = "ERR";
@@ -66,13 +62,11 @@ uuid- char pointer with user id
 
 returns 1 in case it is not valid, 0 otherwise */
 int check_uuid(char* uuid) {
-    // FIXME implement char by char numeric verification, I had no patience
     if (strlen(uuid) != UUID_LEN) return 1;
     for (char* i = uuid; i != uuid + UUID_LEN; i++)
         if (!isdigit(*i)) return 1;
     return 0;
 }
-// FIXME change login function to store info about user
 /** logs in into the directory server
 
 dsip - struct sockaddr_in correspoding to the information of the directory
@@ -282,10 +276,10 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
 
     char msg[FILENAME_MAX];
 
-    sprintf(msg, "PUB %s %s %s %lld %s\n", uuid, password, filename,
+    sprintf(msg, "PUB %s %s %s %ld %s\n", uuid, password, filename,
             file_info.st_size, input);
 
-    if (debug) printf(msg);
+    if (debug) printf("%s",msg);
 
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
@@ -324,7 +318,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     printf("invalid status\n");
     return 1;
 }
-// FIXME to implement
+
 int remove_file(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
                 char* password, int debug) {
     if (input == NULL) {
@@ -381,7 +375,7 @@ int remove_file(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     printf("invalid status\n");
     return 1;
 }
-// FIXME to implement
+
 int list(struct sockaddr_in dsip, int udp_sock, int debug) {
     char msg[(FILENAME_MAX + 1) * 50 + 4];
     if (send_message_udp(dsip, udp_sock, "LST", debug)) return 1;
@@ -691,104 +685,6 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
 }
 
 
-/** reads a GET reply (RGT status [Fsize Fdata]) from sock and stores the file
-contents in ./files/filename
-
-The header is read byte by byte, because Fdata follows Fsize directly and is
-binary (it may contain '\n'), so a line-based reader cannot be used. The data
-is written to a temporary file and only renamed to the final name once all
-Fsize bytes arrived, so a failed transfer never leaves a truncated file.
-
-returns 0 if the file was received and stored, 1 otherwise */
-int receive_file_tcp(int sock, char* filename, int debug) {
-    // TODO maybe put this in conn.c
-    // the longest valid header is "RGT OK 10000000 " (16 chars)
-    char header[32];
-    size_t len = 0;
-    int spaces = 0;
-
-    // read until the space after Fsize, or a '\n' ending a short reply
-    while (len < sizeof(header) - 1) {
-        if (read_exact(sock, header + len, 1)) {
-            printf("connection to peer lost while reading the reply\n");
-            return 1;
-        }
-        char ch = header[len++];
-        if (ch == '\n') break;
-        if (ch == ' ' && ++spaces == 3) break;
-    }
-    header[len] = '\0';
-    if (debug) printf("GET reply header: {%s}\n", header);
-
-    char code[4], status[4];
-    long fsize;
-    char end;
-    if (sscanf(header, "%3s %3s", code, status) == 2 && !strcmp(code, "RGT") &&
-        !strcmp(status, "NOK")) {
-        printf("the peer does not have %s available\n", filename);
-        return 1;
-    }
-    if (!strncmp(header, "ERR", 3)) {
-        printf("the peer rejected the request (ERR)\n");
-        return 1;
-    }
-    // expect exactly "RGT OK <Fsize> "
-    if (spaces != 3 ||
-        sscanf(header, "%3s %3s %ld%c", code, status, &fsize, &end) != 4 ||
-        strcmp(code, "RGT") || strcmp(status, "OK") || end != ' ' ||
-        fsize < 0 || fsize > MAX_FILE_SIZE) {
-        printf("unexpected reply from peer, transfer aborted\n");
-        return 1;
-    }
-
-    // received files go to the same folder we publish/serve from
-    if (mkdir("./files", 0755) && errno != EEXIST) {
-        printf("could not create the ./files directory\n");
-        return 1;
-    }
-    char path[FILENAME_MAX + 10], tmp_path[FILENAME_MAX + 20];
-    snprintf(path, sizeof(path), "./files/%s", filename);
-    snprintf(tmp_path, sizeof(tmp_path), "./files/.%s.part", filename);
-
-    FILE* fp = fopen(tmp_path, "wb");
-    if (fp == NULL) {
-        printf("could not create %s\n", path);
-        return 1;
-    }
-
-    char chunk[4096];
-    long remaining = fsize;
-    while (remaining > 0) {
-        size_t n =
-            remaining < (long)sizeof(chunk) ? (size_t)remaining : sizeof(chunk);
-        if (read_exact(sock, chunk, n) || fwrite(chunk, 1, n, fp) != n) {
-            printf("transfer of %s failed after %ld of %ld bytes\n", filename,
-                   fsize - remaining, fsize);
-            fclose(fp);
-            remove(tmp_path);
-            return 1;
-        }
-        remaining -= n;
-    }
-
-    if (fclose(fp) != 0 || rename(tmp_path, path) != 0) {
-        printf("could not save %s\n", path);
-        remove(tmp_path);
-        return 1;
-    }
-
-    // the message should end with '\n'; the data itself is already complete
-    char last;
-    if (read_exact(sock, &last, 1) || last != '\n') {
-        if (debug) printf("warning: reply did not end with '\\n'\n");
-    }
-
-    printf("file %s received successfully (%ld bytes), stored in %s\n",
-           filename, fsize, path);
-    return 0;
-}
-// TODO make sure it works, in theory it doesn't currently due to login not
-// storing passwords
 /** unregisters user from the directory server
 
 dsip - struct sockaddr_in correspoding to the information of the directory
@@ -896,11 +792,4 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
     }
     printf("invalid status\n");
     return 1;
-}
-/** exits application
-debug - int for debugging
-*/
-int exit_app(int debug) {
-    // FIXME close sockets
-    exit(0);
 }

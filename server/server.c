@@ -1,3 +1,4 @@
+#include <pthread.h>
 #include <stdio.h>
 #include <sys/socket.h>
 #include <string.h>
@@ -10,15 +11,22 @@
 
 #include "../user_api/user_api.h"
 #include "../conn/conn.h"
-// We are only allowing 10 concurrent connections at most
-const int MAX_SIZE = 10;
-
-const int MAX_MESSAGE_SIZE = 2048;
 
 typedef struct file_send {
     char * Fdata;
     long int Fsize;
 }file_send;
+
+static void clean_buffer(void* arg) {
+    free(arg);
+    return;
+}
+
+static void close_socket(void* arg) {
+    int* socket = (int *)arg;
+    close(*socket);
+    return;
+}
 
 file_send* get_file(char* token) {
     char filename_path[FILENAME_MAX * 10];
@@ -81,7 +89,6 @@ int invalid_file(char* token) {
   if (stat(path, &file_info) != 0) {
       return 1;
   }
-  char *home = getenv("HOME");
   
   char check_path[FILENAME_MAX * 2];
   
@@ -103,7 +110,7 @@ void *server(void *urip) {
   struct sockaddr_in *server_urip = {};
   server_urip = (struct sockaddr_in *)urip;
   int server_sock = bind_server_tcp(*server_urip);
-  
+  pthread_cleanup_push(close_socket, &server_sock);
   while (1) {
       // establish connection to client/peer to peer tcp, we are the server.
       struct sockaddr_in clientaddr;
@@ -113,7 +120,7 @@ void *server(void *urip) {
       if (client_sock <  0) {
           continue;
       }
-      
+      pthread_cleanup_push(close_socket, &client_sock);
       char* buffer = NULL;
          
       receive_message_tcp_server(client_sock, &buffer, 0);
@@ -135,7 +142,6 @@ void *server(void *urip) {
       }
 
       token = strtok(NULL, " ");
-      FILE* fptr;
       
       // we hold all our files in path inside files, notably, this is relevant for
       // protecting our server files
@@ -162,12 +168,18 @@ void *server(void *urip) {
       else {
           file_send* file_to_send = get_file(token);
           sprintf(msg, "RGT OK %ld ", file_to_send->Fsize);    
-          
+
+          pthread_cleanup_push(clean_buffer, file_to_send);
+          pthread_cleanup_push(clean_buffer, file_to_send->Fdata);          
+
           send_message_tcp_server(clientaddr, client_sock, msg, 0);
           send_message_tcp_server(clientaddr, client_sock, file_to_send->Fdata, 0);
 
-          free(file_to_send->Fdata);
-          free(file_to_send);
-      } 
+          pthread_cleanup_pop(1);
+          pthread_cleanup_pop(1);
+          
+      }
+      pthread_cleanup_pop(1);
   }
+  pthread_cleanup_pop(1);
 }

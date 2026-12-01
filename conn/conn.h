@@ -1,6 +1,7 @@
 #ifndef CONN_H
 #include <arpa/inet.h>
 // #include <sys/epoll.h>
+#define MAX_FILE_SIZE 10000000  // 10 MB, Fsize limit from the statement
 
 #define MAX_EVENTS 64
 extern const int MESSAGE_SIZE;
