@@ -7,13 +7,37 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
-#include <sys/epoll.h>
 #include <unistd.h>
 
-
 const int MESSAGE_SIZE = 2 * FILENAME_MAX;
-// we hold all the events in this array
 
+int bind_server_tcp(struct sockaddr_in urip) {
+    int server_sock;
+    if ((server_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)) < 0) {
+        printf(
+            "failed to open TCP socket on port: %d\n consider activating debug "
+            "mode or switching ports",
+            htons(urip.sin_port));
+        return -1;
+    }
+
+    // we allow the immediate reuse of the port
+    int opt = 1;
+    setsockopt(server_sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+
+    if (bind(server_sock, (struct sockaddr*)&urip, sizeof(urip)) < 0) {
+        printf("Failed to bind to port %u over TCP\n", ntohs(urip.sin_port));
+        close(server_sock);
+        return -1;
+    }
+
+    // we only accept 10 concurrent listens, we might allow more on the future
+    if (listen(server_sock, 10) < 0) {
+        printf("failed to listen to the socket");
+    }
+
+    return 0;
+}
 /** opens a port and binds to it for utilization by an app/client server
 keep in mind this does MUST be kept track of to be unbinded at the end
 
@@ -67,7 +91,7 @@ struct sockaddr_in urip - the struct responsible for the user client server
 int debug- int debug for debugging
 */
 
-int open_port_tcp(struct sockaddr_in urip, int debug, int epoll_fd) {
+int open_port_tcp(struct sockaddr_in urip, int debug) {
     int sock;
     if ((sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)) < 0) {
         printf(
@@ -77,17 +101,8 @@ int open_port_tcp(struct sockaddr_in urip, int debug, int epoll_fd) {
         return -1;
     }
 
-    struct epoll_event event;
-    event.events = EPOLLIN;
-    event.data.fd = sock;
-    
-    if(epoll_ctl(epoll_fd, EPOLL_CTL_ADD, sock, &event) < 0 ) {
-        fprintf(stderr, "failed to add the file descriptor to epoll\n errno: %d", errno);
-        close(epoll_fd);
-        close(sock);
-        return -1;
-    }
-    // 1. Allow immediate reuse of the port even if in TIME_WAIT, TIME_WAIT respectively has to do with kernel not allowing you to reuse the socket.
+    // 1. Allow immediate reuse of the port even if in TIME_WAIT, TIME_WAIT
+    // respectively has to do with kernel not allowing you to reuse the socket.
     int opt = 1;
     if (setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
         perror("setsockopt(SO_REUSEADDR) failed");
@@ -107,13 +122,6 @@ int open_port_tcp(struct sockaddr_in urip, int debug, int epoll_fd) {
     // Ensure family is AF_INET
     urip.sin_family = AF_INET;
 
-
-    if (bind(sock, (struct sockaddr*)&urip, sizeof(urip)) < 0) {
-        printf("Failed to bind to port %u over TCP\n", ntohs(urip.sin_port));
-        close(sock);
-        return -1;
-    }
-
     return sock;
 }
 /** sends an udp message to the Directory server
@@ -129,6 +137,7 @@ debug - debug int value
 returns -1 in case it fails, 0 otherwise */
 int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
                      int debug) {
+    // should print failure in non debug mode
     if (debug == 1) {
         char debug_dsip_addr[INET_ADDRSTRLEN];
         inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
@@ -137,10 +146,12 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
         printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
         printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
         printf(" now sending message, '%s' to the udp server...\n", msg);
+        fflush(NULL);
     }
+
     ssize_t len = strlen(msg);
-    int result = sendto(udp_sock, msg, len+1, 0,
-                        (const struct sockaddr*)&dsip, sizeof(dsip));
+    int result = sendto(udp_sock, msg, len, 0, (const struct sockaddr*)&dsip,
+                        sizeof(dsip));
     if (result == -1) {
         if (debug == 1) {
             printf("error: %d\n", errno);
@@ -148,8 +159,7 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
         printf("message failed to send, please try again later\n");
         return -1;
     }
-
-    if (result != MESSAGE_SIZE) {
+    if (result != len) {
         if (debug == 1) {
             printf(
                 "the message sent via UDP failed to be sent with the full "
@@ -219,12 +229,26 @@ msg - char pointer corresponding to the buffer to load the message into
 debug - int debug for debugging
 */
 
-int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg, int epoll_fd,struct epoll_event *events,
+int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
                      int debug) {
+    // deve imprimir isto em nao debug mode printf("could not send the request
+    // to the DS\n");
+    if (debug == 1) {
+        char debug_dsip_addr[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
+
+        printf(" current Directory server info:\n");
+        printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
+        printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
+        printf(" now sending message, '%s' to the tcp server...\n", msg);
+        fflush(NULL);
+    }
     if (connect(tcp_sock, (struct sockaddr*)&dsip, sizeof(dsip)) != 0) {
-        printf("failed to connect to the Directory Server server %d", errno);
+        printf("failed to connect: %s\n", strerror(errno));
+        fflush(NULL);
         return 1;
     }
+
     int size = strlen(msg);
     if (debug) printf("msg %s %d\n", msg, size);
     int result = 0;
@@ -232,44 +256,30 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg, int epoll
         ssize_t sent = send(tcp_sock, msg + result, size - result, 0);
 
         if (sent == -1) {
+            printf(
+                " the socket error is wrong... it's fatal too!\n failed with "
+                "errno: %d",
+                errno);
+            fflush(NULL);
 
-            if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                while (1) {
-                       //thread this eventually if required
-                       // we wait for events, keep in mind this works for single threaded tcp messages, not for multi-threaded ones, where the epoll must verify whether
-                       // an event is respectively of this epoll or not, it is also easier to have a thread that manages all the connections and decides on which one to
-                       // keep sending messages, sort of like a runtime 
-                    if ( epoll_wait(epoll_fd,events, MAX_EVENTS, 300) == -1) {
-                        printf("epoll messed up, restart the server, errno: %d", errno);
-                        return 1;
-                    }
-                    if (events[0].events & EPOLLOUT) {
-                    
-                    }
-                    if (debug) printf("the tcp socket is now running again");
-                }
-            }
-            
-            else {
-                printf(" the socket error is wrong... it's fatal too!\n failed with errno: %d", errno);
-            }
         }
-        
+
         else {
-        result += sent;
+            result += sent;
         }
-        
+
         if (debug) printf("result %d\n", result);
     }
     if (debug == 1) {
         printf("message for versions is: \n%s and size: %d ", msg, size);
     }
-    // close(tcp_sock);
 
     return 0;
 }
 
-int receive_message_tcp(int tcp_sock, char** message_out, int epoll_fd, int debug) {
+int receive_message_tcp(int tcp_sock, char** message_out, int debug) {
+    // sould print this printf("could not receive the reply from the DS\n"); in
+    // non debug mode
     size_t capacity = 64;
     size_t total_received = 0;
 
@@ -277,6 +287,65 @@ int receive_message_tcp(int tcp_sock, char** message_out, int epoll_fd, int debu
     if (!buffer) return -1;
 
     while (1) {
+        // Leave room for null terminator
+        if (total_received + 1 >= capacity) {
+            size_t new_capacity = capacity * 2;
+            char* tmp = realloc(buffer, new_capacity);
+            if (!tmp) {
+                free(buffer);
+                return -1;
+            }
+            buffer = tmp;
+            capacity = new_capacity;
+        }
+
+        // Read up to remaining allocated space (minus 1 for '\0')
+        ssize_t bytes_read = recv(tcp_sock, buffer + total_received,
+                                  capacity - total_received - 1, 0);
+        if (bytes_read < 0) {
+            free(buffer);
+            return -1;
+        }
+        if (bytes_read == 0) {
+            // Connection closed by peer
+            break;
+        }
+
+        size_t prev_len = total_received;
+        total_received += bytes_read;
+        buffer[total_received] = '\0';
+
+        // Check if newline was received in the newest chunk
+        char* newline_pos = memchr(buffer + prev_len, '\n', bytes_read);
+        if (newline_pos != NULL) {
+            *newline_pos = '\0';
+            break;
+        }
+        // TODO have to put a limit in received message
+    }
+
+    buffer[total_received] = '\0';
+
+    if (debug) {
+        printf("here is received buffer: %s\n", buffer);
+    }
+    *message_out = buffer;
+
+    return 0;
+}
+
+int receive_message_tcp_server(int tcp_sock, char** message_out, int debug) {
+    size_t capacity = 64;
+    size_t total_received = 0;
+
+    char* buffer = malloc(capacity);
+    if (!buffer) return -1;
+
+    // we do a for loop because this can lead to Denial of service if we
+    // assume that the server isn't going to break anything, however
+    // this won't happen for the case of a server getting information from
+    // a server.
+    for (int i = 0; i < 100; i++) {
         // Leave room for null terminator
         if (total_received + 1 >= capacity) {
             size_t new_capacity = capacity * 2;
@@ -319,5 +388,66 @@ int receive_message_tcp(int tcp_sock, char** message_out, int epoll_fd, int debu
         printf("here is received buffer: %s\n", buffer);
     }
     *message_out = buffer;
+    return 0;
+}
+/** reads exactly n bytes from sock into buf, retrying on short reads
+
+returns 0 on success, -1 on error or if the connection closed early */
+
+int read_exact(int sock, char* buf, size_t n) {
+    // TODO maybe put this in conn.c
+    size_t total = 0;
+    while (total < n) {
+        ssize_t r = read(sock, buf + total, n - total);
+        if (r < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        if (r == 0) return -1;  // peer closed before sending everything
+        total += r;
+    }
+    return 0;
+}
+
+int send_message_tcp_server(struct sockaddr_in dsip, int tcp_sock, char* msg,
+                     int debug) {
+    // deve imprimir isto em nao debug mode printf("could not send the request
+    // to the DS\n");
+    if (debug == 1) {
+        char debug_dsip_addr[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
+
+        printf(" current Directory server info:\n");
+        printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
+        printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
+        printf(" now sending message, '%s' to the tcp server...\n", msg);
+        fflush(NULL);
+    }
+
+    int size = strlen(msg);
+    if (debug) printf("msg %s %d\n", msg, size);
+    int result = 0;
+    while (result != size) {
+        ssize_t sent = send(tcp_sock, msg + result, size - result, 0);
+
+        if (sent == -1) {
+            printf(
+                " the socket error is wrong... it's fatal too!\n failed with "
+                "errno: %d",
+                errno);
+            fflush(NULL);
+
+        }
+
+        else {
+            result += sent;
+        }
+
+        if (debug) printf("result %d\n", result);
+    }
+    if (debug == 1) {
+        printf("message for versions is: \n%s and size: %d ", msg, size);
+    }
+
     return 0;
 }

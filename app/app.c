@@ -1,13 +1,14 @@
 #include <arpa/inet.h>
 #include <limits.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
-#include <sys/epoll.h>
 #include <unistd.h>
 
 #include "../conn/conn.h"
+#include "../server/server.h"
 #include "../user_api/user_api.h"
 
 /** function that runs the user client, it takes in three inputs
@@ -21,18 +22,14 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
     int udp_sock, tcp_sock;
     int user_logged_in = 0;
     char password[PASSWORD_LEN + 1], uuid[UUID_LEN + 1];
-
-    struct epoll_event events[MAX_EVENTS];
-    int epoll_fd = epoll_create1(0);
-    if (epoll_fd == -1) {
-        fprintf(stderr, "failed to open an epoll");
-        exit(-1);
-    }
     // error message already done on the side of the function itself
     if ((udp_sock = open_port_udp(debug)) == -1) {
         exit(-1);
     }
 
+    // instantiate the server
+    pthread_t manager_thread;
+    pthread_create(&manager_thread, NULL, server, &urip);
     // if ((tcp_sock = open_port_tcp(urip, debug)) == -1) {
     //     exit(-1);
     //   }
@@ -44,8 +41,10 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
         "account out\n publish: publishes your resource\n remove: removes "
         "the "
         "user's published resource\n list: lists all available resources\n "
-        "versions: list the existing versions of resource\n exit: "
-        "exits the application\n");
+        "versions: list the existing versions of resource\n "
+        "exit: exits the application\n"
+        "get: gets the file specified as the only parameter\n"
+    );
     while (1) {
         fgets(input, sizeof(input), stdin);
         // removes trailing input \n
@@ -150,7 +149,11 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             } else if (strcmp(token, "versions") == 0) {
                 token = strtok(NULL, " ");
-                versions(dsip, urip, token, epoll_fd, events, debug);
+                versions(dsip, urip, token, debug);
+                break;
+            } else if (strcmp(token, "get") == 0) {
+                token = strtok(NULL, " ");
+                get(dsip, udp_sock, urip, token, debug);
                 break;
             }
 
