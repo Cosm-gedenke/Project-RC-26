@@ -390,3 +390,64 @@ int receive_message_tcp_server(int tcp_sock, char** message_out, int debug) {
     *message_out = buffer;
     return 0;
 }
+/** reads exactly n bytes from sock into buf, retrying on short reads
+
+returns 0 on success, -1 on error or if the connection closed early */
+
+int read_exact(int sock, char* buf, size_t n) {
+    // TODO maybe put this in conn.c
+    size_t total = 0;
+    while (total < n) {
+        ssize_t r = read(sock, buf + total, n - total);
+        if (r < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        if (r == 0) return -1;  // peer closed before sending everything
+        total += r;
+    }
+    return 0;
+}
+
+int send_message_tcp_server(struct sockaddr_in dsip, int tcp_sock, char* msg,
+                     int debug) {
+    // deve imprimir isto em nao debug mode printf("could not send the request
+    // to the DS\n");
+    if (debug == 1) {
+        char debug_dsip_addr[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
+
+        printf(" current Directory server info:\n");
+        printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
+        printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
+        printf(" now sending message, '%s' to the tcp server...\n", msg);
+        fflush(NULL);
+    }
+
+    int size = strlen(msg);
+    if (debug) printf("msg %s %d\n", msg, size);
+    int result = 0;
+    while (result != size) {
+        ssize_t sent = send(tcp_sock, msg + result, size - result, 0);
+
+        if (sent == -1) {
+            printf(
+                " the socket error is wrong... it's fatal too!\n failed with "
+                "errno: %d",
+                errno);
+            fflush(NULL);
+
+        }
+
+        else {
+            result += sent;
+        }
+
+        if (debug) printf("result %d\n", result);
+    }
+    if (debug == 1) {
+        printf("message for versions is: \n%s and size: %d ", msg, size);
+    }
+
+    return 0;
+}

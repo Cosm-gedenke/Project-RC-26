@@ -613,7 +613,7 @@ int where(struct sockaddr_in dsip, int udp_sock, char* filename, char* peeruid,
 }
 
 int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
-        char* filename, int debug) {
+    char* filename, int debug) {
     if (filename == NULL) {
         printf("usage: get filename\n");
         return 1;
@@ -625,23 +625,45 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
     }
 
     version list[MAX_VERSIONS];
-    int n = fetch_versions(dsip, urip, filename, list, MAX_VERSIONS, debug);
-    if (n < 0) return 1;
+    // if debug is set we are ignoring this outright, debug is a functionality breaking
+    // feature MEANT only for debugging!
+    int n = 0;
+    if (debug == 0) {
+        n = fetch_versions(dsip, urip, filename, list, MAX_VERSIONS, debug);
+        if (n < 0) return 1;
+    }
 
     // try the available peers in order; WHR rechecks that the peer is still
     // online, so if it went away since the VRS we move on to the next one
     struct sockaddr_in peerip;
     int found = 0;
-    for (int i = 0; i < n && !found; i++) {
-        if (!list[i].available) continue;
-        if (debug) printf("trying peer %s\n", list[i].uid);
-        found = !where(dsip, udp_sock, filename, list[i].uid, &peerip, debug);
+    if (debug == 0) {
+        for (int i = 0; i < n && !found; i++) {
+            if (!list[i].available) continue;
+            if (debug) printf("trying peer %s\n", list[i].uid);
+            found = !where(dsip, udp_sock, filename, list[i].uid, &peerip, debug);
+        }
     }
+
+    // for debugging purposes, we are going to call on loopback to test our own server locally, avoiding outright the where command, this is only useful for localhost debugging
+    // so another client with another UDP socket has to be called here
+    if (debug == 1) {
+        printf("setting peerip as localhost...");
+        fflush(NULL);
+        // do make sure to set the other peer with that peerport lol
+        peerip.sin_port = htons(6000);
+        peerip.sin_family = AF_INET;
+        // if this was a fully fledged project, you would want these configurations to be definable, and also debug to not break the normal functionality
+        // outright.
+        inet_pton(AF_INET, "127.0.0.1", &(peerip.sin_addr));
+        found = 1;
+    }
+    
     if (!found) {
         printf("no available peer for %s\n", filename);
         return 1;
     }
-
+    
     char message[MAX_FILENAME + 30];
     sprintf(message, "GET %s\n", filename);
 
@@ -668,23 +690,6 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
     return result;
 }
 
-/** reads exactly n bytes from sock into buf, retrying on short reads
-
-returns 0 on success, -1 on error or if the connection closed early */
-static int read_exact(int sock, char* buf, size_t n) {
-    // TODO maybe put this in conn.c
-    size_t total = 0;
-    while (total < n) {
-        ssize_t r = read(sock, buf + total, n - total);
-        if (r < 0) {
-            if (errno == EINTR) continue;
-            return -1;
-        }
-        if (r == 0) return -1;  // peer closed before sending everything
-        total += r;
-    }
-    return 0;
-}
 
 /** reads a GET reply (RGT status [Fsize Fdata]) from sock and stores the file
 contents in ./files/filename
