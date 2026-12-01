@@ -324,7 +324,7 @@ int remove_file(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     if (input == NULL) {
         printf(
             "remove function is as follows:\n remove filename, your "
-            "input lacked that");
+            "input lacked that\n");
         return 1;
     }
 
