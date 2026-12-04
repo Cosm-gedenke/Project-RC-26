@@ -26,7 +26,6 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
         exit(-1);
     }
 
-    // instantiate the server
     pthread_t manager_thread;
     pthread_create(&manager_thread, NULL, server, &urip);
     printf(
@@ -38,11 +37,10 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
         "user's published resource\n list: lists all available resources\n "
         "versions: list the existing versions of resource\n "
         "exit: exits the application\n"
-        "get: gets the file specified as the only parameter\n"
-    );
+        "get: gets the file specified as the only parameter\n");
     while (1) {
+        printf("> ");
         fgets(input, sizeof(input), stdin);
-        // removes trailing input \n
         input[strcspn(input, "\n")] = '\0';
 
         if (debug == 1) {
@@ -76,7 +74,6 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
                 if (!unregister(dsip, udp_sock, uuid, password, debug)) {
                     user_logged_in = 0;
-
                 }
                 break;
             }
@@ -91,8 +88,6 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                         uuid[0] = password[0] = '\0';
                     }
                 } else {
-                    // nao sei como eh que isto pode ser uma reply do servidor
-                    // sendo que nos guardamos a password
                     printf("user is not logged in\n");
                 }
 
@@ -136,17 +131,23 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             } else if (strcmp(token, "list") == 0) {
                 if (debug == 1) {
-                    printf("removing...");
+                    printf("listing...");
                 }
 
                 list(dsip, udp_sock, debug);
                 break;
 
             } else if (strcmp(token, "versions") == 0) {
+                if (debug == 1) {
+                    printf("finding versions of file...");
+                }
                 token = strtok(NULL, " ");
                 versions(dsip, urip, token, debug);
                 break;
             } else if (strcmp(token, "get") == 0) {
+                if (debug == 1) {
+                    printf("getting file...");
+                }
                 token = strtok(NULL, " ");
                 get(dsip, udp_sock, urip, token, debug);
                 break;

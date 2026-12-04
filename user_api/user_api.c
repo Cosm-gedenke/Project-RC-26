@@ -16,15 +16,6 @@
 #define NLG "not logged in\n"
 #define UNR "not registered\n"
 
-// typedef struct peer {
-//     char UID[UUID_LEN+1];
-//     char filename[FILENAME_MAX + 1];
-//     int availabity;
-//     struct sockaddr_in peerip;
-// }peer;
-
-//  TODO verificar os prints, que teem de ser iguais ao enunciado
-
 const char ERROR_CODE[] = "ERR";
 /** compares whether a message is an error or not
 returns the value corresponding to the number of letters different between the
@@ -196,7 +187,7 @@ int invalid_filename(char* file) {
         return 1;  // '\0' before the dot, '/', or any other character
     }
     if (*(file + i) != '.') return 1;
-    if (i == 0) return 1;  // empty base name
+    if (i == 0) return 1;
     i++;
     for (int j = i; j < 3 + i; j++) {
         if (!isalnum(*(file + j))) return 1;
@@ -276,16 +267,15 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
 
     char msg[FILENAME_MAX];
 
-    sprintf(msg, "PUB %s %s %s %ld %s\n", uuid, password, filename,
+    sprintf(msg, "PUB %s %s %s %lld %s\n", uuid, password, filename,
             file_info.st_size, input);
 
-    if (debug) printf("%s",msg);
+    if (debug) printf("%s", msg);
 
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
 
     char* reply = strtok(msg, " ");
-    // FIXME mensagens de erro tem de ser as do enunciado
     if (strncmp(reply, "RPB", 3)) {
         printf("incorrect protocol received\n");
         return 1;
@@ -607,7 +597,7 @@ int where(struct sockaddr_in dsip, int udp_sock, char* filename, char* peeruid,
 }
 
 int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
-    char* filename, int debug) {
+        char* filename, int debug) {
     if (filename == NULL) {
         printf("usage: get filename\n");
         return 1;
@@ -619,8 +609,8 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
     }
 
     version list[MAX_VERSIONS];
-    // if debug is set we are ignoring this outright, debug is a functionality breaking
-    // feature MEANT only for debugging!
+    // if debug is set we are ignoring this outright, debug is a functionality
+    // breaking feature MEANT only for debugging!
     int n = 0;
     if (debug == 0) {
         n = fetch_versions(dsip, urip, filename, list, MAX_VERSIONS, debug);
@@ -635,29 +625,33 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
         for (int i = 0; i < n && !found; i++) {
             if (!list[i].available) continue;
             if (debug) printf("trying peer %s\n", list[i].uid);
-            found = !where(dsip, udp_sock, filename, list[i].uid, &peerip, debug);
+            found =
+                !where(dsip, udp_sock, filename, list[i].uid, &peerip, debug);
         }
     }
 
-    // for debugging purposes, we are going to call on loopback to test our own server locally, avoiding outright the where command, this is only useful for localhost debugging
-    // so another client with another UDP socket has to be called here
+    // for debugging purposes, we are going to call on loopback to test our own
+    // server locally, avoiding outright the where command, this is only useful
+    // for localhost debugging so another client with another UDP socket has to
+    // be called here
     if (debug == 1) {
         printf("setting peerip as localhost...");
         fflush(NULL);
         // do make sure to set the other peer with that peerport lol
         peerip.sin_port = htons(6000);
         peerip.sin_family = AF_INET;
-        // if this was a fully fledged project, you would want these configurations to be definable, and also debug to not break the normal functionality
-        // outright.
+        // if this was a fully fledged project, you would want these
+        // configurations to be definable, and also debug to not break the
+        // normal functionality outright.
         inet_pton(AF_INET, "127.0.0.1", &(peerip.sin_addr));
         found = 1;
     }
-    
+
     if (!found) {
         printf("no available peer for %s\n", filename);
         return 1;
     }
-    
+
     char message[MAX_FILENAME + 30];
     sprintf(message, "GET %s\n", filename);
 
@@ -683,7 +677,6 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
     close(sock);
     return result;
 }
-
 
 /** unregisters user from the directory server
 

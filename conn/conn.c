@@ -44,7 +44,7 @@ int bind_server_tcp(struct sockaddr_in urip) {
 /** opens a port and binds to it for utilization by an app/client server
 keep in mind this does MUST be kept track of to be unbinded at the end
 
-int debug - debug integer flag for debugging
+debug - int for debugging
 */
 int open_port_udp(int debug) {
     if (debug == 1) {
@@ -56,8 +56,7 @@ int open_port_udp(int debug) {
 
     // sets up additional necessary informatin
     udp_address.sin_family = AF_INET;  // internet address family
-    udp_address.sin_addr.s_addr = htonl(
-        INADDR_ANY);  
+    udp_address.sin_addr.s_addr = htonl(INADDR_ANY);
     udp_address.sin_port = htons(atoi("2000"));
 
     if ((sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) < 0) {
@@ -106,16 +105,14 @@ int open_port_tcp(struct sockaddr_in urip, int debug) {
     int opt = 1;
     if (setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
         printf("setsockopt(SO_REUSEADDR) failed");
-        fflush(NULL); 
+        fflush(NULL);
     }
 
     // linger apparently is needed for our macos users
-    struct linger sl = {
-        .l_onoff = 1,  
-        .l_linger = 0  
-                       
+    struct linger sl = {.l_onoff = 1, .l_linger = 0
+
     };
-    
+
     if (setsockopt(sock, SOL_SOCKET, SO_LINGER, &sl, sizeof(sl)) < 0) {
         printf("setsockopt(SO_LINGER) failed");
         fflush(NULL);
@@ -429,8 +426,8 @@ int send_message_tcp(struct sockaddr_in addr, int tcp_sock, char* msg,
     if (debug == 1) {
         char debug_addr[INET_ADDRSTRLEN];
         inet_ntop(AF_INET, &(addr.sin_addr), debug_addr, INET_ADDRSTRLEN);
-        printf("DEBUG, sending '%s' (%zu bytes) over tcp to %s:%d\n", msg,
-               size, debug_addr, ntohs(addr.sin_port));
+        printf("DEBUG, sending '%s' (%zu bytes) over tcp to %s:%d\n", msg, size,
+               debug_addr, ntohs(addr.sin_port));
         fflush(NULL);
     }
 
@@ -536,4 +533,3 @@ int receive_file_tcp(int sock, char* filename, int debug) {
            filename, fsize, path);
     return 0;
 }
-
