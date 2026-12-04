@@ -40,7 +40,17 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
         "get: gets the file specified as the only parameter\n");
     while (1) {
         printf("> ");
-        fgets(input, sizeof(input), stdin);
+        fflush(stdout);
+        if (fgets(input, sizeof(input), stdin) == NULL) {
+            // end of input (Ctrl-D or end of a piped file): log out if needed
+            // and exit, otherwise the last command would run again forever
+            printf("\nend of input, exiting\n");
+            if (user_logged_in) logout(dsip, udp_sock, uuid, password, debug);
+            pthread_cancel(manager_thread);
+            pthread_join(manager_thread, NULL);
+            close(udp_sock);
+            exit(0);
+        }
         input[strcspn(input, "\n")] = '\0';
 
         if (debug == 1) {
@@ -56,6 +66,11 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
             if (strcmp(token, "login") == 0) {
                 if (debug == 1) {
                     printf("logging in...\n");
+                }
+                if (user_logged_in) {
+                    printf("user %s is already logged in, logout first\n",
+                           uuid);
+                    break;
                 }
                 token = strtok(NULL, " ");
 

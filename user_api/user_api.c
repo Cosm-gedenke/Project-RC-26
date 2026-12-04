@@ -143,17 +143,14 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     }
     char* reply = strtok(reply_buffer, " ");
 
-    if (!strcmp(reply, "ERR")) {
-        printf("unexpected protocol message sent\n");
-        return 1;
-    }
+    if (is_error(reply)) return 1;
     if (strcmp(reply, "RLI")) {
         printf("unexpected protocol message received\n");
         return 1;
     }
 
     reply = strtok(NULL, " ");
-
+    if (is_error(reply)) return 1;
     if (!strncmp(reply, "OK", 2)) {
         memcpy(uuid, uuid_temp, UUID_LEN + 1);
         memcpy(password, password_temp, PASSWORD_LEN + 1);
@@ -274,7 +271,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     char msg[MESSAGE_SIZE];
 
     sprintf(msg, "PUB %s %s %s %lld %s\n", uuid, password, filename,
-            file_info.st_size, input);
+            (long long)file_info.st_size, input);
 
     if (debug) printf("%s", msg);
 
@@ -282,6 +279,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     if (receive_msg_udp(dsip, udp_sock, msg, sizeof(msg), debug)) return 1;
 
     char* reply = strtok(msg, " ");
+    if (is_error(reply)) return 1;
     if (strncmp(reply, "RPB", 3)) {
         printf("incorrect protocol received\n");
         return 1;
@@ -342,7 +340,7 @@ int remove_file(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     if (receive_msg_udp(dsip, udp_sock, msg, sizeof(msg), debug)) return 1;
 
     char* reply = strtok(msg, " ");
-    // FIXME mensagens de erro tem de ser as do enunciado
+    if (is_error(reply)) return 1;
     if (strncmp(reply, "RRM", 3)) {
         printf("incorrect protocol received\n");
         return 1;
@@ -380,7 +378,7 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
     if (receive_msg_udp(dsip, udp_sock, msg, sizeof(msg), debug)) return 1;
 
     char* reply = strtok(msg, " ");
-    // FIXME mensagens de erro tem de ser as do enunciado
+    if (is_error(reply)) return 1;
     if (strncmp(reply, "RLS", 3)) {
         printf("incorrect protocol received\n");
         return 1;
@@ -403,10 +401,10 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
     }
     printf("here are the published files\n");
     char* file = strtok(NULL, " \n");
-    do {
+    while (file != NULL) {
         printf("%s\n", file);
         file = strtok(NULL, " \n");
-    } while (file != NULL);
+    }
     printf("these are all of the published files\n");
     return 0;
 }
@@ -575,7 +573,8 @@ int where(struct sockaddr_in dsip, int udp_sock, char* filename, char* peeruid,
 
     token = strtok(NULL, " ");
 
-    if (!strncmp(token, "NOK", 2)) {
+    if (is_error(token)) return 1;
+    if (!strncmp(token, "NOK", 3)) {
         printf("user %s is no longer available for %s\n", peeruid, filename);
         return 1;
     }

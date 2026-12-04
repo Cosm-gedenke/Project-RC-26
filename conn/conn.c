@@ -12,7 +12,8 @@
 
 const int MESSAGE_SIZE = 2 * FILENAME_MAX;
 
-/** returns the port in s if it is a decimal number from 1 to 65535, 0 otherwise */
+/** returns the port in s if it is a decimal number from 1 to 65535, 0 otherwise
+ */
 int parse_port(const char* s) {
     if (s == NULL || *s == '\0' || strlen(s) > 5) return 0;
     for (const char* c = s; *c != '\0'; c++)
@@ -86,7 +87,8 @@ int open_port_udp(int debug) {
 
     if (bind(sock, (struct sockaddr*)&udp_address, sizeof(udp_address)) < 0) {
         printf(
-            " failed to bind to port %d over UDP, this shouldn't have happened\n",
+            " failed to bind to port %d over UDP, this shouldn't have "
+            "happened\n",
             2000);
         return -1;
     }
@@ -206,7 +208,8 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
 
     while (i < 4) {
         i++;
-        size = recvfrom(udp_sock, msg, msg_size - 1, 0, (struct sockaddr*)&dsip, &slen);
+        size = recvfrom(udp_sock, msg, msg_size - 1, 0, (struct sockaddr*)&dsip,
+                        &slen);
 
         if (size == -1) {
             if (debug == 1) {
@@ -217,11 +220,11 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
             sleep(1);
             continue;
         }
-        // null terminate the received info
         msg[size] = '\0';
 
         if (debug == 1) {
-            printf("received the following message from the server:\n %s", msg);
+            printf("received the following message from the server:\n %s\n",
+                   msg);
         }
         return 0;
     }
