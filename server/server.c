@@ -34,11 +34,6 @@ static void free_file(file_send* file) {
 }
 
 /** reads ./files/token into memory
-
-Fdata holds the Fsize bytes of the file followed by a '\n', so the reply data
-and its terminator can be sent in one go (Fsize + 1 bytes). It is binary data,
-not a string: never use strlen on it.
-
 returns NULL if the file can't be read completely */
 static file_send* get_file(char* token) {
     char filename_path[FILENAME_MAX + 10];
@@ -57,7 +52,6 @@ static file_send* get_file(char* token) {
     }
     long int res = (long int)file_info.st_size;
 
-    // the file plus the final '\n'
     char * buffer = (char *)malloc(res + 1);
     if (!buffer) {
         printf("no memory to send the file.\n");
@@ -69,7 +63,7 @@ static file_send* get_file(char* token) {
     while (bytes_read < res) {
         size_t result = fread(buffer + bytes_read, 1, res - bytes_read, fp);
         if (result == 0) {
-            // EOF or a read error: the file changed while we were reading it
+            // change on the file while we read
             printf("could not read %s: %s\n", token, strerror(errno));
             free(buffer);
             fclose(fp);
@@ -103,7 +97,6 @@ static int invalid_file(char* token) {
   char path[FILENAME_MAX + 10];
   snprintf(path, sizeof(path), "./files/%s", token);
 
-  // dirname may modify its argument, so it gets its own copy
   char dir_path[FILENAME_MAX + 10];
   snprintf(dir_path, sizeof(dir_path), "%s", path);
   if (strcmp(dirname(dir_path), "./files")) {
@@ -200,23 +193,19 @@ void *server(void *urip) {
 
   pthread_cleanup_push(close_socket, &server_sock);
   while (1) {
-      // establish connection to client/peer to peer tcp, we are the server.
-      // accept is where the thread gets cancelled on exit
       struct sockaddr_in clientaddr;
       socklen_t  addrlen = sizeof(clientaddr);
       int client_sock = accept(server_sock,(struct sockaddr *)&clientaddr, &addrlen);
 
       if (client_sock <  0) {
           if (errno == EINTR || errno == ECONNABORTED) continue;
-          // e.g. out of file descriptors: don't spin, wait a bit and retry
           printf("accept failed: %s\n", strerror(errno));
           sleep(1);
           continue;
       }
 
-      // a request is never cut in half by exit: the socket and buffers are
-      // always released, and the timeouts bound how long this can take
       int old_state;
+      //disable cancellation while we are handling the client
       pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &old_state);
 
       struct timeval timeout = {.tv_sec = PEER_TIMEOUT_SEC, .tv_usec = 0};
@@ -225,7 +214,7 @@ void *server(void *urip) {
 
       handle_client(client_sock, &clientaddr);
       close(client_sock);
-
+      //now we can cancel again.
       pthread_setcancelstate(old_state, NULL);
   }
   pthread_cleanup_pop(1);

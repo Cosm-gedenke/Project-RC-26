@@ -285,7 +285,6 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
 
     char* reply = strtok(msg, " ");
-    // FIXME mensagens de erro tem de ser as do enunciado
     if (strncmp(reply, "RPB", 3)) {
         printf("incorrect protocol received\n");
         return 1;
@@ -341,7 +340,6 @@ int remove_file(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
 
     char* reply = strtok(msg, " ");
-    // FIXME mensagens de erro tem de ser as do enunciado
     if (strncmp(reply, "RRM", 3)) {
         printf("incorrect protocol received\n");
         return 1;
@@ -382,7 +380,6 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
     if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
 
     char* reply = strtok(msg, " ");
-    // FIXME mensagens de erro tem de ser as do enunciado
     if (strncmp(reply, "RLS", 3)) {
         printf("incorrect protocol received\n");
         return 1;
