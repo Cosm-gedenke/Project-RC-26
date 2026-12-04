@@ -17,9 +17,7 @@
 #define UNR "not registered\n"
 
 const char ERROR_CODE[] = "ERR";
-/** compares whether a message is an error or not
-returns the value corresponding to the number of letters different between the
-code and ERR*/
+
 int is_error(char* code) {
     if (code == NULL) {
         printf("empty reply from the DS\n");
@@ -138,7 +136,8 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     if (send_message_udp(dsip, udp_sock, message, debug)) return 1;
 
     char reply_buffer[MESSAGE_SIZE];
-    if (receive_msg_udp(dsip, udp_sock, reply_buffer, debug)) {
+    if (receive_msg_udp(dsip, udp_sock, reply_buffer, sizeof(reply_buffer),
+                        debug)) {
         printf("could not receive message\n");
         return 1;
     }
@@ -252,6 +251,11 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
         printf("Error getting file size.\n");
         return 1;
     }
+    if (file_info.st_size > MAX_FILE_SIZE) {
+        printf("file %s is too big, the limit is %d bytes\n", input,
+               MAX_FILE_SIZE);
+        return 1;
+    }
 
     input = strtok(NULL, " ");
 
@@ -267,7 +271,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
         return 1;
     }
 
-    char msg[FILENAME_MAX];
+    char msg[MESSAGE_SIZE];
 
     sprintf(msg, "PUB %s %s %s %lld %s\n", uuid, password, filename,
             file_info.st_size, input);
@@ -275,7 +279,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     if (debug) printf("%s", msg);
 
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
-    if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
+    if (receive_msg_udp(dsip, udp_sock, msg, sizeof(msg), debug)) return 1;
 
     char* reply = strtok(msg, " ");
     if (strncmp(reply, "RPB", 3)) {
@@ -327,10 +331,15 @@ int remove_file(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
             input);
     }
 
-    char msg[FILENAME_MAX * 2];
+    if (invalid_filename(input)) {
+        printf("Invalid filename\n");
+        return 1;
+    }
+
+    char msg[MESSAGE_SIZE];
     sprintf(msg, "REM %s %s %s\n", uuid, password, input);
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
-    if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
+    if (receive_msg_udp(dsip, udp_sock, msg, sizeof(msg), debug)) return 1;
 
     char* reply = strtok(msg, " ");
     // FIXME mensagens de erro tem de ser as do enunciado
@@ -367,8 +376,8 @@ int remove_file(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
 
 int list(struct sockaddr_in dsip, int udp_sock, int debug) {
     char msg[(FILENAME_MAX + 1) * 50 + 4];
-    if (send_message_udp(dsip, udp_sock, "LST", debug)) return 1;
-    if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
+    if (send_message_udp(dsip, udp_sock, "LST\n", debug)) return 1;
+    if (receive_msg_udp(dsip, udp_sock, msg, sizeof(msg), debug)) return 1;
 
     char* reply = strtok(msg, " ");
     // FIXME mensagens de erro tem de ser as do enunciado
@@ -393,10 +402,10 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
         }
     }
     printf("here are the published files\n");
-    char* file = strtok(NULL, " ");
+    char* file = strtok(NULL, " \n");
     do {
         printf("%s\n", file);
-        file = strtok(NULL, " ");
+        file = strtok(NULL, " \n");
     } while (file != NULL);
     printf("these are all of the published files\n");
     return 0;
@@ -550,7 +559,8 @@ int where(struct sockaddr_in dsip, int udp_sock, char* filename, char* peeruid,
     char reply_buffer[MESSAGE_SIZE];
 
     if (send_message_udp(dsip, udp_sock, message, debug) ||
-        receive_msg_udp(dsip, udp_sock, reply_buffer, debug)) {
+        receive_msg_udp(dsip, udp_sock, reply_buffer, sizeof(reply_buffer),
+                        debug)) {
         return 1;
     }
     // store here a filename and its respective peer port and ip.
@@ -586,9 +596,14 @@ int where(struct sockaddr_in dsip, int udp_sock, char* filename, char* peeruid,
         return 1;
     }
 
-    token = strtok(NULL, " ");
+    token = strtok(NULL, " \n");
+    int port = parse_port(token);
+    if (port == 0) {
+        printf("invalid peer port in reply\n");
+        return 1;
+    }
     peerip->sin_family = AF_INET;
-    peerip->sin_port = htons(atoi(token));
+    peerip->sin_port = htons(port);
     return 0;
 }
 
@@ -694,7 +709,7 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
     sprintf(msg, "UNR %s %s\n", uuid, password);
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
 
-    if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
+    if (receive_msg_udp(dsip, udp_sock, msg, sizeof(msg), debug)) return 1;
 
     char* reply = strtok(msg, " ");
 
@@ -748,7 +763,7 @@ int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
     sprintf(msg, "LOU %s %s\n", uuid, password);
     if (send_message_udp(dsip, udp_sock, msg, debug)) return 1;
 
-    if (receive_msg_udp(dsip, udp_sock, msg, debug)) return 1;
+    if (receive_msg_udp(dsip, udp_sock, msg, sizeof(msg), debug)) return 1;
 
     char* reply = strtok(msg, " ");
 

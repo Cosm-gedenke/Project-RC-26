@@ -3,7 +3,7 @@
 #define USER_API_H
 
 #include <arpa/inet.h>
-// #include <sys/epoll.h>
+
 #define MAX_FILENAME 24
 #define MAX_PEER_LIST 10
 
@@ -14,7 +14,6 @@
 #define TIME_LEN 15      // publication_time: YYYYMMDD-HHMMSS
 #define MAX_VERSIONS 50  // number of versions kept from one VRS reply
 
-/** one entry of a VRS reply: a user publishing a given file */
 typedef struct version {
     char uid[UUID_LEN + 1];
     long fsize;

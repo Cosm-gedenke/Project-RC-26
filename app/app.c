@@ -72,8 +72,13 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                     printf("unregistering...\n");
                 }
 
+                if (!user_logged_in) {
+                    printf("user is not logged in\n");
+                    break;
+                }
                 if (!unregister(dsip, udp_sock, uuid, password, debug)) {
                     user_logged_in = 0;
+                    uuid[0] = password[0] = '\0';
                 }
                 break;
             }
@@ -124,6 +129,10 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
             } else if (strcmp(token, "remove") == 0) {
                 if (debug == 1) {
                     printf("removing...\n");
+                }
+                if (!user_logged_in) {
+                    printf("user should login first\n");
+                    break;
                 }
                 token = strtok(NULL, " ");
                 remove_file(dsip, udp_sock, token, uuid, password, debug);

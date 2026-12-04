@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "app/app.h"
+#include "conn/conn.h"
 
 const char DEFAULT_DS_PORT[10] = "59000";
 const char DEFAULT_DS_ADDRESS[INET_ADDRSTRLEN] = "193.136.138.142";
@@ -60,12 +61,20 @@ int main(int argc, char** argv) {
 
             // parses DS server port
             case 'p':
-                dsip.sin_port = htons(atoi(optarg));
+                if (!parse_port(optarg)) {
+                    fprintf(stderr, "invalid DSport %s, must be 1-65535\n", optarg);
+                    usage(argv[0]);
+                }
+                dsip.sin_port = htons(parse_port(optarg));
                 break;
 
             // parses the ip port of your server
             case 'm':
-                urip.sin_port = htons(atoi(optarg));
+                if (!parse_port(optarg)) {
+                    fprintf(stderr, "invalid peerport %s, must be 1-65535\n", optarg);
+                    usage(argv[0]);
+                }
+                urip.sin_port = htons(parse_port(optarg));
                 USsockdef = 1;
                 break;
             case 'd':

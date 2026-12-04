@@ -1,4 +1,4 @@
-Projeto de redes desenvolvido por Leonardo Guerreiro(istid - 114011) e Laura <algo>.
+Projeto de redes desenvolvido por Leonardo Guerreiro(istid - 114011) e Laura Muliar (istid - 113462).
 
 O projeto tem as seguintes flags:
 
@@ -26,4 +26,3 @@ a razão por detrás segue que a diretoria de ficheiros e aquelas que tem codigo
 de p2p, onde conseguimos sempre salvaguardar que qualquer ficheiro acedido encontra-se de facto nessa diretoria.
 
 para dar build e correr basta make; ./project -m <porta>
-O projeto não foi feito com auxilio de inteligencia artificial.

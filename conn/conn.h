@@ -1,7 +1,8 @@
 #ifndef CONN_H
 #include <arpa/inet.h>
-// #include <sys/epoll.h>
-#define MAX_FILE_SIZE 10000000  // 10 MB, Fsize limit from the statement
+#define MAX_FILE_SIZE 10000000  // 10 MB
+
+int parse_port(const char* s);
 
 #define MAX_EVENTS 64
 extern const int MESSAGE_SIZE;
@@ -13,7 +14,7 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
                      int debug);
 
 int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
-                    int debug);
+                    size_t msg_size, int debug);
 
 int connect_and_send_message_tcp(struct sockaddr_in addr, int tcp_sock,
                                  char* msg, int debug);

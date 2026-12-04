@@ -12,6 +12,15 @@
 
 const int MESSAGE_SIZE = 2 * FILENAME_MAX;
 
+/** returns the port in s if it is a decimal number from 1 to 65535, 0 otherwise */
+int parse_port(const char* s) {
+    if (s == NULL || *s == '\0' || strlen(s) > 5) return 0;
+    for (const char* c = s; *c != '\0'; c++)
+        if (*c < '0' || *c > '9') return 0;
+    int port = atoi(s);
+    return (port >= 1 && port <= 65535) ? port : 0;
+}
+
 int bind_server_tcp(struct sockaddr_in urip) {
     int server_sock;
     if ((server_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)) < 0) {
@@ -185,17 +194,19 @@ udp_sock - int descriptor of the socket binded to this process
 
 msg - char pointer corresponding to the buffer to load the message into
 
+msg_size - size of the msg buffer, the reply is cut to msg_size - 1 bytes
+
 debug - int debug for debugging
 */
 int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
-                    int debug) {
+                    size_t msg_size, int debug) {
     int i = 0;
     int size;
     socklen_t slen = sizeof(dsip);
 
     while (i < 4) {
         i++;
-        size = recvfrom(udp_sock, msg, 1024, 0, (struct sockaddr*)&dsip, &slen);
+        size = recvfrom(udp_sock, msg, msg_size - 1, 0, (struct sockaddr*)&dsip, &slen);
 
         if (size == -1) {
             if (debug == 1) {
