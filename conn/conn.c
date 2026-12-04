@@ -34,7 +34,9 @@ int bind_server_tcp(struct sockaddr_in urip) {
 
     // we only accept 10 concurrent listens, we might allow more on the future
     if (listen(server_sock, 10) < 0) {
-        printf("failed to listen to the socket");
+        printf("failed to listen to the socket\n");
+        close(server_sock);
+        return -1;
     }
 
     return server_sock;
@@ -219,63 +221,59 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
     return 1;
 }
 
-/** sends a message via tcp to the Directory Server server
+/** connects tcp_sock to addr and then sends msg over it
 
-dsip - struct sockaddr_in correspoding to the information of the directory
-server
+used by the client side, which opens a new connection for every request
+(to the Directory Server for VRS, to a peer for GET)
 
-tcp_sock - int descriptor of the socket binded to this process
+addr - struct sockaddr_in of the server to connect to (DS or peer)
 
-msg - char pointer corresponding to the buffer to load the message into
+tcp_sock - int descriptor of a new, not yet connected TCP socket
+
+msg - '\0' terminated message to send
 
 debug - int debug for debugging
-*/
 
-int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
-                     int debug) {
-    // deve imprimir isto em nao debug mode printf("could not send the request
-    // to the DS\n");
+returns 0 on success, 1 otherwise (the error is printed) */
+int connect_and_send_message_tcp(struct sockaddr_in addr, int tcp_sock,
+                                 char* msg, int debug) {
     if (debug == 1) {
-        char debug_dsip_addr[INET_ADDRSTRLEN];
-        inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
-
-        printf(" current Directory server info:\n");
-        printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
-        printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
-        printf(" now sending message, '%s' to the tcp server...\n", msg);
+        char debug_addr[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &(addr.sin_addr), debug_addr, INET_ADDRSTRLEN);
+        printf("DEBUG, connecting over tcp to %s:%d\n", debug_addr,
+               ntohs(addr.sin_port));
         fflush(NULL);
     }
-    if (connect(tcp_sock, (struct sockaddr*)&dsip, sizeof(dsip)) != 0) {
+    if (connect(tcp_sock, (struct sockaddr*)&addr, sizeof(addr)) != 0) {
         printf("failed to connect: %s\n", strerror(errno));
         fflush(NULL);
         return 1;
     }
 
-    int size = strlen(msg);
-    if (debug) printf("msg %s %d\n", msg, size);
-    int result = 0;
-    while (result != size) {
-        ssize_t sent = send(tcp_sock, msg + result, size - result, 0);
-
-        if (sent == -1) {
-            printf(
-                " the socket error is wrong... it's fatal too!\n failed with "
-                "errno: %d",
-                errno);
-            fflush(NULL);
-
-        }
-
-        else {
-            result += sent;
-        }
-
-        if (debug) printf("result %d\n", result);
-    }
-    if (debug == 1) {
-        printf("message for versions is: \n%s and size: %d ", msg, size);
+    if (send_message_tcp(addr, tcp_sock, msg, debug)) {
+        printf("failed to send the message: %s\n", strerror(errno));
+        fflush(NULL);
+        return 1;
     }
 
+    return 0;
+}
+
+/** sends exactly len bytes of buf over sock, retrying on partial sends
+
+works for binary data, since it does not rely on a '\0' terminator
+
+returns 0 on success, -1 on error (errno is set) */
+int send_all(int sock, const char* buf, size_t len) {
+    size_t total = 0;
+    while (total < len) {
+        ssize_t sent = send(sock, buf + total, len - total, 0);
+        if (sent < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        total += sent;
+    }
     return 0;
 }
 
@@ -409,44 +407,36 @@ int read_exact(int sock, char* buf, size_t n) {
     return 0;
 }
 
-int send_message_tcp_server(struct sockaddr_in dsip, int tcp_sock, char* msg,
-                     int debug) {
-    // deve imprimir isto em nao debug mode printf("could not send the request
-    // to the DS\n");
-    if (debug == 1) {
-        char debug_dsip_addr[INET_ADDRSTRLEN];
-        inet_ntop(AF_INET, &(dsip.sin_addr), debug_dsip_addr, INET_ADDRSTRLEN);
+/** sends msg over an already connected TCP socket
 
-        printf(" current Directory server info:\n");
-        printf("DEBUG, DS server ip: %s\n", debug_dsip_addr);
-        printf("DEBUG, DS server socket: %d\n", ntohs(dsip.sin_port));
-        printf(" now sending message, '%s' to the tcp server...\n", msg);
+used by the peer server to reply on the socket accept() gave it, and by
+connect_and_send_message_tcp once it has connected. Only for text: the length
+comes from strlen, so binary data must go through send_all instead.
+
+addr - struct sockaddr_in of the other end, only used for debug output
+
+tcp_sock - int descriptor of a connected TCP socket
+
+msg - '\0' terminated message to send
+
+debug - int debug for debugging
+
+returns 0 on success, 1 otherwise (errno is set, nothing is printed outside
+debug mode so the server thread doesn't write over the user's prompt) */
+int send_message_tcp(struct sockaddr_in addr, int tcp_sock, char* msg,
+                     int debug) {
+    size_t size = strlen(msg);
+    if (debug == 1) {
+        char debug_addr[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &(addr.sin_addr), debug_addr, INET_ADDRSTRLEN);
+        printf("DEBUG, sending '%s' (%zu bytes) over tcp to %s:%d\n", msg,
+               size, debug_addr, ntohs(addr.sin_port));
         fflush(NULL);
     }
 
-    int size = strlen(msg);
-    if (debug) printf("msg %s %d\n", msg, size);
-    int result = 0;
-    while (result != size) {
-        ssize_t sent = send(tcp_sock, msg + result, size - result, 0);
-
-        if (sent == -1) {
-            printf(
-                " the socket error is wrong... it's fatal too!\n failed with "
-                "errno: %d",
-                errno);
-            fflush(NULL);
-
-        }
-
-        else {
-            result += sent;
-        }
-
-        if (debug) printf("result %d\n", result);
-    }
-    if (debug == 1) {
-        printf("message for versions is: \n%s and size: %d ", msg, size);
+    if (send_all(tcp_sock, msg, size)) {
+        if (debug) printf("failed to send the message: %s\n", strerror(errno));
+        return 1;
     }
 
     return 0;

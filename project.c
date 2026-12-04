@@ -5,6 +5,7 @@
 #include <sys/socket.h>
 #include <netdb.h>
 #include <arpa/inet.h>
+#include <signal.h>
 #include "app/app.h"
 
 const char DEFAULT_DS_PORT[10] = "59000";
@@ -38,7 +39,14 @@ int main(int argc, char **argv)
     int debug = 0;
     // user IP, emptied out
     struct sockaddr_in urip = {};
+    // the peer server listens on every local interface
+    urip.sin_family = AF_INET;
+    urip.sin_addr.s_addr = htonl(INADDR_ANY);
     int opt;
+
+    // a peer closing its connection mid-transfer must not kill the whole app;
+    // with SIGPIPE ignored, send just fails with EPIPE and we handle it
+    signal(SIGPIPE, SIG_IGN);
 
     // parses parameters for application use
     while ((opt = getopt(argc, argv, "m:n:p:d")) != -1)

@@ -450,7 +450,7 @@ static int fetch_versions(struct sockaddr_in dsip, struct sockaddr_in urip,
     if (tcp_sock == -1) return -1;
 
     char* buffer = NULL;
-    if (send_message_tcp(dsip, tcp_sock, msg, debug) ||
+    if (connect_and_send_message_tcp(dsip, tcp_sock, msg, debug) ||
         receive_message_tcp(tcp_sock, &buffer, debug)) {
         close(tcp_sock);
         return -1;
@@ -668,7 +668,7 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
         printf(" now sending message to establish P2P");
         fflush(NULL);
     }
-    if (send_message_tcp(peerip, sock, message, debug)) {
+    if (connect_and_send_message_tcp(peerip, sock, message, debug)) {
         printf("failed to send message to the peer...");
         close(sock);
         return 1;
