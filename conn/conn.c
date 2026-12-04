@@ -34,7 +34,9 @@ int bind_server_tcp(struct sockaddr_in urip) {
 
     // we only accept 10 concurrent listens, we might allow more on the future
     if (listen(server_sock, 10) < 0) {
-        printf("failed to listen to the socket");
+        printf("failed to listen to the socket\n");
+        close(server_sock);
+        return -1;
     }
 
     return server_sock;
@@ -251,31 +253,32 @@ int send_message_tcp(struct sockaddr_in dsip, int tcp_sock, char* msg,
         return 1;
     }
 
-    int size = strlen(msg);
-    if (debug) printf("msg %s %d\n", msg, size);
-    int result = 0;
-    while (result != size) {
-        ssize_t sent = send(tcp_sock, msg + result, size - result, 0);
-
-        if (sent == -1) {
-            printf(
-                " the socket error is wrong... it's fatal too!\n failed with "
-                "errno: %d",
-                errno);
-            fflush(NULL);
-
-        }
-
-        else {
-            result += sent;
-        }
-
-        if (debug) printf("result %d\n", result);
-    }
-    if (debug == 1) {
-        printf("message for versions is: \n%s and size: %d ", msg, size);
+    size_t size = strlen(msg);
+    if (debug) printf("msg %s %zu\n", msg, size);
+    if (send_all(tcp_sock, msg, size)) {
+        printf("failed to send the message: %s\n", strerror(errno));
+        fflush(NULL);
+        return 1;
     }
 
+    return 0;
+}
+
+/** sends exactly len bytes of buf over sock, retrying on partial sends
+
+works for binary data, since it does not rely on a '\0' terminator
+
+returns 0 on success, -1 on error (errno is set) */
+int send_all(int sock, const char* buf, size_t len) {
+    size_t total = 0;
+    while (total < len) {
+        ssize_t sent = send(sock, buf + total, len - total, 0);
+        if (sent < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        total += sent;
+    }
     return 0;
 }
 
@@ -424,29 +427,11 @@ int send_message_tcp_server(struct sockaddr_in dsip, int tcp_sock, char* msg,
         fflush(NULL);
     }
 
-    int size = strlen(msg);
-    if (debug) printf("msg %s %d\n", msg, size);
-    int result = 0;
-    while (result != size) {
-        ssize_t sent = send(tcp_sock, msg + result, size - result, 0);
-
-        if (sent == -1) {
-            printf(
-                " the socket error is wrong... it's fatal too!\n failed with "
-                "errno: %d",
-                errno);
-            fflush(NULL);
-
-        }
-
-        else {
-            result += sent;
-        }
-
-        if (debug) printf("result %d\n", result);
-    }
-    if (debug == 1) {
-        printf("message for versions is: \n%s and size: %d ", msg, size);
+    size_t size = strlen(msg);
+    if (debug) printf("msg %s %zu\n", msg, size);
+    if (send_all(tcp_sock, msg, size)) {
+        if (debug) printf("failed to send the reply: %s\n", strerror(errno));
+        return 1;
     }
 
     return 0;

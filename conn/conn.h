@@ -28,4 +28,6 @@ int receive_message_tcp_server(int tcp_sock, char** msg, int debug);
 int bind_server_tcp(struct sockaddr_in urip);
 
 int read_exact(int sock, char* buf, size_t n);
+
+int send_all(int sock, const char* buf, size_t len);
 #endif
