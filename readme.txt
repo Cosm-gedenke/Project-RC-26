@@ -1,11 +1,11 @@
 Projeto de redes desenvolvido por Leonardo Guerreiro(istid - 114011) e Laura <algo>.
 
-O projeto pode tem as seguintes flags:
+O projeto tem as seguintes flags:
 
 -m peerport - utilizada para definir a porta do user client(relevante para passar ficheiros via P2P)
 -n DSIP - o servidor de Directory Server utilizado com o seu IP address
 -p DSport - a porta do servidor de Directory Server
--d Debug - flag adicional, não recomendada para uso normal, parte o fucionamento normal do P2P de modo a testar funcionalidades.
+-d Debug - flag adicional, não recomendada para uso normal, parte o funcionamento normal do P2P de modo a testar funcionalidades.
 
 por sua vez quando iniciada a aplicação sendo que uma das flags é necessaria para iniciar- ./project -m <port>, os seguintes comandos estão disponiveis para utilização
 login - login <userid> <password>; dá login ao seu utilizador.

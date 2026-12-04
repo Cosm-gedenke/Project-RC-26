@@ -12,7 +12,7 @@
 
 #define MAX_LABEL 20     // label: 1-20 letters, digits, - and _
 #define TIME_LEN 15      // publication_time: YYYYMMDD-HHMMSS
-#define MAX_VERSIONS 50  // most versions kept from one VRS reply
+#define MAX_VERSIONS 50  // number of versions kept from one VRS reply
 
 /** one entry of a VRS reply: a user publishing a given file */
 typedef struct version {
@@ -41,7 +41,6 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
                char* password, int debug);
 int logout(struct sockaddr_in dsip, int udp_sock, char* uuid, char* password,
            int debug);
-
 
 int invalid_filename(char* file);
 

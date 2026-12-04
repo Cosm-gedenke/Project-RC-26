@@ -58,12 +58,12 @@ int check_uuid(char* uuid) {
         if (!isdigit(*i)) return 1;
     return 0;
 }
-/** logs in into the directory server
+/** logs into the directory server
 
-dsip - struct sockaddr_in correspoding to the information of the directory
+dsip - struct sockaddr_in corresponding to the information of the directory
 server
 
-urip - struct sockaddr_in correspoding to the information of the user server
+urip - struct sockaddr_in corresponding to the information of the user server
 
 input - char pointer input to be sent
 
@@ -85,7 +85,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     if (input == NULL) {
         printf(
             "login function is as follows:\n login UUID password, your input "
-            "lacked that");
+            "lacked that\n");
         return -1;
     }
 
@@ -109,19 +109,19 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
     if (input == NULL) {
         printf(
             "login function is as follows:\n login UUID password, your input "
-            "lacked that");
+            "lacked that\n");
         return 1;
     }
 
     if (debug == 1) {
         printf(
             " now entered into logging in function, this is your respective "
-            "password input:\n {%s}",
+            "password input:\n {%s}\n",
             input);
     }
     if (check_password(input)) {
         printf(
-            " your password is not a eight digit one, or not alphanumeric "
+            " your password is not an eight character one, or not alphanumeric "
             "please understand that's an invalid user!\n");
         return 1;
     }
@@ -139,7 +139,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
 
     char reply_buffer[MESSAGE_SIZE];
     if (receive_msg_udp(dsip, udp_sock, reply_buffer, debug)) {
-        printf("could not receive message");
+        printf("could not receive message\n");
         return 1;
     }
     char* reply = strtok(reply_buffer, " ");
@@ -149,7 +149,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
         return 1;
     }
     if (strcmp(reply, "RLI")) {
-        printf("unexpected protocol message received");
+        printf("unexpected protocol message received\n");
         return 1;
     }
 
@@ -172,7 +172,7 @@ int login(struct sockaddr_in dsip, struct sockaddr_in urip, char* input,
         return 0;
     }
 
-    printf("unexpected protocol message received");
+    printf("unexpected protocol message received\n");
     return 1;
 }
 
@@ -216,7 +216,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     if (input == NULL) {
         printf(
             "publish function is as follows:\n publish filename label, your "
-            "input lacked that");
+            "input lacked that\n");
         return -1;
     }
 
@@ -239,7 +239,9 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     sprintf(path, "./files/%s", input);
 
     if (access(path, F_OK)) {
-        printf(" file not found in the local directory\n");
+        printf(
+            " file not found in the local directory (should be in directory "
+            "named \"files\")\n");
         return 1;
     }
 
@@ -247,7 +249,7 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     strcpy(filename, input);
 
     if (stat(path, &file_info) != 0) {
-        printf("Error getting file size.");
+        printf("Error getting file size.\n");
         return 1;
     }
 
@@ -256,12 +258,12 @@ int publish(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
     if (input == NULL) {
         printf(
             "publish function is as follows:\n publish filename label, "
-            "your input lacked that");
+            "your input lacked that\n");
         return 1;
     }
 
     if (invalid_label(input)) {
-        printf("Ivalid label\n");
+        printf("Invalid label\n");
         return 1;
     }
 
@@ -337,10 +339,7 @@ int remove_file(struct sockaddr_in dsip, int udp_sock, char* input, char* uuid,
         return 1;
     }
     reply = strtok(NULL, " ");
-    if (is_error(reply)) {
-        printf("error");
-        return 1;
-    }
+    if (is_error(reply)) return 1;
 
     if (reply == NULL) {
         printf("no status given\n");
@@ -378,10 +377,7 @@ int list(struct sockaddr_in dsip, int udp_sock, int debug) {
         return 1;
     }
     reply = strtok(NULL, " ");
-    if (is_error(reply)) {
-        printf("error");
-        return 1;
-    }
+    if (is_error(reply)) return 1;
 
     if (reply == NULL) {
         printf("no status given\n");
@@ -557,7 +553,7 @@ int where(struct sockaddr_in dsip, int udp_sock, char* filename, char* peeruid,
         receive_msg_udp(dsip, udp_sock, reply_buffer, debug)) {
         return 1;
     }
-    // store here a filename and it's respective peer port and ip.
+    // store here a filename and its respective peer port and ip.
     if (debug) printf("%s", reply_buffer);
     char* token = strtok(reply_buffer, " ");
     if (is_error(token)) return 1;
@@ -574,7 +570,7 @@ int where(struct sockaddr_in dsip, int udp_sock, char* filename, char* peeruid,
         return 1;
     }
     if (strncmp(token, "OK", 2)) {
-        printf("Ivalid status received.");
+        printf("Invalid status received.\n");
         return 1;
     }
 
@@ -635,7 +631,7 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
     // for localhost debugging so another client with another UDP socket has to
     // be called here
     if (debug == 1) {
-        printf("setting peerip as localhost...");
+        printf("setting peerip as localhost...\n");
         fflush(NULL);
         // do make sure to set the other peer with that peerport lol
         peerip.sin_port = htons(6000);
@@ -659,17 +655,17 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
     if (sock == -1) return 1;
 
     if (debug == 1) {
-        printf(" now sending message to establish P2P");
+        printf(" now sending message to establish P2P\n");
         fflush(NULL);
     }
     if (connect_and_send_message_tcp(peerip, sock, message, debug)) {
-        printf("failed to send message to the peer...");
+        printf("failed to send message to the peer...\n");
         close(sock);
         return 1;
     }
 
     if (debug == 1) {
-        printf(" now receiving response for P2P server");
+        printf(" now receiving response for P2P server\n");
         fflush(NULL);
     }
     // the requesting side closes the connection once the reply is read
@@ -680,7 +676,7 @@ int get(struct sockaddr_in dsip, int udp_sock, struct sockaddr_in urip,
 
 /** unregisters user from the directory server
 
-dsip - struct sockaddr_in correspoding to the information of the directory
+dsip - struct sockaddr_in corresponding to the information of the directory
 server
 
 udp-sock - int descriptor for sock binded to this process
@@ -735,7 +731,7 @@ int unregister(struct sockaddr_in dsip, int udp_sock, char* uuid,
 
 /** logs out of the directory server
 
-dsip - struct sockaddr_in correspoding to the information of the directory
+dsip - struct sockaddr_in corresponding to the information of the directory
 server
 
 udp-sock - int descriptor for sock binded to this process

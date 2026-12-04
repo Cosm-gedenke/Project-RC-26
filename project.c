@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
     int result = getaddrinfo("tejo.tecnico.ulisboa.pt", "59000", 0, &res);
     dsip = *(struct sockaddr_in*)res->ai_addr;
     if (result != 0) {
-        printf("server might be down or innacessible");
+        printf("server might be down or inaccessible\n");
         return 1;
     }
 

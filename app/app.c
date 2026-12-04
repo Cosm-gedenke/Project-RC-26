@@ -35,7 +35,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
         "account out\n publish: publishes your resource\n remove: removes "
         "the "
         "user's published resource\n list: lists all available resources\n "
-        "versions: list the existing versions of resource\n "
+        "versions: list the existing versions of a resource\n "
         "exit: exits the application\n"
         "get: gets the file specified as the only parameter\n");
     while (1) {
@@ -55,7 +55,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             if (strcmp(token, "login") == 0) {
                 if (debug == 1) {
-                    printf("logging in...");
+                    printf("logging in...\n");
                 }
                 token = strtok(NULL, " ");
 
@@ -69,7 +69,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             else if (strcmp(token, "unregister") == 0) {
                 if (debug == 1) {
-                    printf("unregistering...");
+                    printf("unregistering...\n");
                 }
 
                 if (!unregister(dsip, udp_sock, uuid, password, debug)) {
@@ -80,7 +80,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             else if (strcmp(token, "logout") == 0) {
                 if (debug == 1) {
-                    printf("logging out...");
+                    printf("logging out...\n");
                 }
                 if (user_logged_in) {
                     if (!logout(dsip, udp_sock, uuid, password, debug)) {
@@ -115,7 +115,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
                     break;
                 }
                 if (debug == 1) {
-                    printf("publishing...");
+                    printf("publishing...\n");
                 }
                 token = strtok(NULL, " ");
                 publish(dsip, udp_sock, token, uuid, password, debug);
@@ -123,7 +123,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             } else if (strcmp(token, "remove") == 0) {
                 if (debug == 1) {
-                    printf("removing...");
+                    printf("removing...\n");
                 }
                 token = strtok(NULL, " ");
                 remove_file(dsip, udp_sock, token, uuid, password, debug);
@@ -131,7 +131,7 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             } else if (strcmp(token, "list") == 0) {
                 if (debug == 1) {
-                    printf("listing...");
+                    printf("listing...\n");
                 }
 
                 list(dsip, udp_sock, debug);
@@ -139,14 +139,14 @@ int run_app(struct sockaddr_in dsip, struct sockaddr_in urip, int debug) {
 
             } else if (strcmp(token, "versions") == 0) {
                 if (debug == 1) {
-                    printf("finding versions of file...");
+                    printf("finding versions of file...\n");
                 }
                 token = strtok(NULL, " ");
                 versions(dsip, urip, token, debug);
                 break;
             } else if (strcmp(token, "get") == 0) {
                 if (debug == 1) {
-                    printf("getting file...");
+                    printf("getting file...\n");
                 }
                 token = strtok(NULL, " ");
                 get(dsip, udp_sock, urip, token, debug);

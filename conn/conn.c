@@ -17,7 +17,7 @@ int bind_server_tcp(struct sockaddr_in urip) {
     if ((server_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)) < 0) {
         printf(
             "failed to open TCP socket on port: %d\n consider activating debug "
-            "mode or switching ports",
+            "mode or switching ports\n",
             htons(urip.sin_port));
         return -1;
     }
@@ -32,7 +32,7 @@ int bind_server_tcp(struct sockaddr_in urip) {
         return -1;
     }
 
-    // we only accept 10 concurrent listens, we might allow more on the future
+    // we only accept 10 concurrent listens, we might allow more in the future
     if (listen(server_sock, 10) < 0) {
         printf("failed to listen to the socket\n");
         close(server_sock);
@@ -42,19 +42,19 @@ int bind_server_tcp(struct sockaddr_in urip) {
     return server_sock;
 }
 /** opens a port and binds to it for utilization by an app/client server
-keep in mind this does MUST be kept track of to be unbinded at the end
+keep in mind this MUST be kept track of to be unbinded at the end
 
 debug - int for debugging
 */
 int open_port_udp(int debug) {
     if (debug == 1) {
-        printf("opening UDP socket");
+        printf("opening UDP socket\n");
     }
 
     int sock;
     struct sockaddr_in udp_address = {};
 
-    // sets up additional necessary informatin
+    // sets up additional necessary information
     udp_address.sin_family = AF_INET;  // internet address family
     udp_address.sin_addr.s_addr = htonl(INADDR_ANY);
     udp_address.sin_port = htons(atoi("2000"));
@@ -62,7 +62,7 @@ int open_port_udp(int debug) {
     if ((sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) < 0) {
         printf(
             "failed to open UDP socket on port: %d\n consider activating debug "
-            "mode or switching ports",
+            "mode or switching ports\n",
             2000);
         return -1;
     }
@@ -70,14 +70,14 @@ int open_port_udp(int debug) {
     int opt = 1;
 
     // only on debug mode, sometimes the socket can linger if not properly
-    // disposed off
+    // disposed of
     if (debug == 1) {
         setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
     }
 
     if (bind(sock, (struct sockaddr*)&udp_address, sizeof(udp_address)) < 0) {
         printf(
-            " failed to bind to port %d over UDP, this shouldn't have happened",
+            " failed to bind to port %d over UDP, this shouldn't have happened\n",
             2000);
         return -1;
     }
@@ -85,7 +85,7 @@ int open_port_udp(int debug) {
     return sock;
 }
 /** opens a port and binds to it for utilization by an app/client server
-keep in mind this does MUST be kept track of to be unbinded at the end
+keep in mind this MUST be kept track of to be unbinded at the end
 
 struct sockaddr_in urip - the struct responsible for the user client server
 
@@ -97,14 +97,14 @@ int open_port_tcp(struct sockaddr_in urip, int debug) {
     if ((sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)) < 0) {
         printf(
             "failed to open TCP socket on port: %d\n consider activating debug "
-            "mode or switching ports",
+            "mode or switching ports\n",
             htons(urip.sin_port));
         return -1;
     }
 
     int opt = 1;
     if (setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
-        printf("setsockopt(SO_REUSEADDR) failed");
+        printf("setsockopt(SO_REUSEADDR) failed\n");
         fflush(NULL);
     }
 
@@ -114,14 +114,14 @@ int open_port_tcp(struct sockaddr_in urip, int debug) {
     };
 
     if (setsockopt(sock, SOL_SOCKET, SO_LINGER, &sl, sizeof(sl)) < 0) {
-        printf("setsockopt(SO_LINGER) failed");
+        printf("setsockopt(SO_LINGER) failed\n");
         fflush(NULL);
     }
 
     urip.sin_family = AF_INET;
 
     if (debug) {
-        printf("the tcp port has succesfully been open!");
+        printf("the tcp port has successfully been opened!\n");
     }
 
     return sock;
@@ -178,7 +178,7 @@ int send_message_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
 
 /** receive a message from the Directory Server server
 
-dsip - struct sockaddr_in correspoding to the information of the directory
+dsip - struct sockaddr_in corresponding to the information of the directory
 server
 
 udp_sock - int descriptor of the socket binded to this process
@@ -199,7 +199,7 @@ int receive_msg_udp(struct sockaddr_in dsip, int udp_sock, char* msg,
 
         if (size == -1) {
             if (debug == 1) {
-                printf("error receiving message\n trying again: %d", errno);
+                printf("error receiving message\n trying again: %d\n", errno);
             }
             // maybe make sleep less, probably not efficient, however it might
             // not be required
@@ -275,7 +275,7 @@ int send_all(int sock, const char* buf, size_t len) {
 }
 
 int receive_message_tcp(int tcp_sock, char** message_out, int debug) {
-    // sould print this printf("could not receive the reply from the DS\n"); in
+    // should print this printf("could not receive the reply from the DS\n"); in
     // non debug mode
     size_t capacity = 64;
     size_t total_received = 0;
