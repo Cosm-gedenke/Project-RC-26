@@ -143,7 +143,7 @@ static void handle_client(int client_sock, struct sockaddr_in* clientaddr) {
   // anything other than exactly "GET Fname" is a protocol error
   if (command == NULL || strcmp(command, "GET") || token == NULL ||
       extra != NULL) {
-      send_message_tcp_server(*clientaddr, client_sock, "ERR\n", 0);
+      send_message_tcp(*clientaddr, client_sock, "ERR\n", 0);
       free(buffer);
       return;
   }
@@ -153,30 +153,30 @@ static void handle_client(int client_sock, struct sockaddr_in* clientaddr) {
   int result = invalid_file(token);
 
   if (result == 1) {
-      send_message_tcp_server(*clientaddr, client_sock, "ERR\n", 0);
+      send_message_tcp(*clientaddr, client_sock, "ERR\n", 0);
   }
 
   else if (result == 2) {
       char str[INET_ADDRSTRLEN];
       printf("WARNING: logged the following attack: \n Buffer: %s\n IP address: %s\n",
              request, inet_ntop(AF_INET, &clientaddr->sin_addr, str, INET_ADDRSTRLEN));
-      send_message_tcp_server(*clientaddr, client_sock, "ERR\n", 0);
+      send_message_tcp(*clientaddr, client_sock, "ERR\n", 0);
   }
 
   else if (result == 3) {
-      send_message_tcp_server(*clientaddr, client_sock, "RGT NOK\n", 0);
+      send_message_tcp(*clientaddr, client_sock, "RGT NOK\n", 0);
   }
 
   else {
       file_send* file_to_send = get_file(token);
       if (file_to_send == NULL) {
-          send_message_tcp_server(*clientaddr, client_sock, "RGT NOK\n", 0);
+          send_message_tcp(*clientaddr, client_sock, "RGT NOK\n", 0);
       } else {
           char msg[64];
           snprintf(msg, sizeof(msg), "RGT OK %ld ", file_to_send->Fsize);
 
           // the data is binary, so it is sent by length: Fsize bytes + '\n'
-          if (send_message_tcp_server(*clientaddr, client_sock, msg, 0) == 0 &&
+          if (send_message_tcp(*clientaddr, client_sock, msg, 0) == 0 &&
               send_all(client_sock, file_to_send->Fdata,
                        file_to_send->Fsize + 1) != 0) {
               printf("the peer disconnected while receiving %s\n", token);
